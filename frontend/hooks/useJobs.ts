@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readQueryParam } from "@/lib/urlQuery";
 import { getJobFilters, getJobs, getOfficialSources } from "@/services/jobsApi";
 import type {
   GovernmentJobListItem,
@@ -56,8 +57,17 @@ export function useJobs(initialProvince: string = "All Pakistan", initialCategor
     };
   }, []);
 
+  const requestSeq = useRef(0);
+
+  // Pre-fill the keyword from ?q= (e.g. links from the homepage search).
+  useEffect(() => {
+    const q = readQueryParam();
+    if (q) setKeyword(q);
+  }, []);
+
   // Fetch jobs when filters change
   const fetchJobs = useCallback(async () => {
+    const id = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -72,14 +82,16 @@ export function useJobs(initialProvince: string = "All Pakistan", initialCategor
         page,
         page_size: 15,
       });
+      if (id !== requestSeq.current) return; // a newer request superseded this one
       setJobs(res.items);
       setTotal(res.total);
       setTotalPages(res.total_pages);
     } catch (err: any) {
+      if (id !== requestSeq.current) return;
       console.error("Error loading government jobs:", err);
       setError("Unable to connect to verified government job services. Please try again.");
     } finally {
-      setLoading(false);
+      if (id === requestSeq.current) setLoading(false);
     }
   }, [province, category, keyword, bps, status, source, showExpired, page]);
 

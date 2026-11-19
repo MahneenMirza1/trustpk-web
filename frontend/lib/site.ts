@@ -23,19 +23,19 @@ export const aiNav: NavLink = { href: "/ai", label: "AI Assistant" };
 
 export const footerGroups = [
   {
-    title: "Platform",
+    title: "Explore",
     links: [
-      { href: "/universities", label: "Universities" },
-      { href: "/jobs", label: "Jobs" },
       { href: "/scholarships", label: "Scholarships" },
+      { href: "/jobs", label: "Government Jobs" },
       { href: "/schemes", label: "Government Schemes" },
+      { href: "/universities", label: "Universities" },
     ],
   },
   {
-    title: "Verification",
+    title: "Tools",
     links: [
       { href: "/verify", label: "Website Verification" },
-      { href: "/verify", label: "Information Verification" },
+      { href: "/ai", label: "AI Assistant" },
     ],
   },
   {
@@ -43,16 +43,14 @@ export const footerGroups = [
     links: [
       { href: "/about", label: "About" },
       { href: "/#how-it-works", label: "How It Works" },
-      { href: "/contact", label: "Contact" },
-      { href: "/privacy", label: "Privacy" },
-      { href: "/terms", label: "Terms" },
+      { href: "/contact", label: "Contact & Help" },
     ],
   },
   {
-    title: "Support",
+    title: "Legal",
     links: [
-      { href: "/contact", label: "Help Center" },
-      { href: "/contact", label: "Contact" },
+      { href: "/privacy", label: "Privacy" },
+      { href: "/terms", label: "Terms" },
     ],
   },
 ] as const;

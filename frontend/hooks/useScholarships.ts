@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { readQueryParam } from "@/lib/urlQuery";
 import { getScholarshipFilters, getScholarships, getScholarshipStats } from "@/services/scholarshipsApi";
 import type {
   ScholarshipDashboardStats,
@@ -58,12 +59,21 @@ export function useScholarships() {
   const [options, setOptions] = useState<ScholarshipFilterOptions | null>(null);
   const [stats, setStats] = useState<ScholarshipDashboardStats | null>(null);
 
+  const requestSeq = useRef(0);
+
+  // Pre-fill the search from ?q= (e.g. links from the homepage search).
+  useEffect(() => {
+    const q = readQueryParam();
+    if (q) setFilters((f) => ({ ...f, q }));
+  }, []);
+
   useEffect(() => {
     getScholarshipFilters().then(setOptions).catch(() => undefined);
     getScholarshipStats().then(setStats).catch(() => undefined);
   }, []);
 
   const fetchList = useCallback(async () => {
+    const id = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -86,14 +96,16 @@ export function useScholarships() {
         page,
         page_size: PAGE_SIZE,
       });
+      if (id !== requestSeq.current) return; // a newer request superseded this one
       setItems(res.items);
       setTotal(res.total);
       setTotalPages(res.total_pages);
       setSearchMethod(res.search_method);
     } catch {
+      if (id !== requestSeq.current) return;
       setError("Unable to load scholarships right now. Please check your connection and try again.");
     } finally {
-      setLoading(false);
+      if (id === requestSeq.current) setLoading(false);
     }
   }, [filters, page]);
 

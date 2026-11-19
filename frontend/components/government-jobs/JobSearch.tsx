@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCcw, Search } from "lucide-react";
 import { Button } from "@/components/common/Button";
 import { ProvinceFilter } from "./ProvinceFilter";
@@ -49,6 +49,8 @@ export function JobSearch({
   totalResults,
 }: JobSearchProps) {
   const [localKeyword, setLocalKeyword] = useState<string>(keyword);
+  // Keep the input in sync when the keyword changes from outside (e.g. ?q= prefill, clear filters).
+  useEffect(() => setLocalKeyword(keyword), [keyword]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

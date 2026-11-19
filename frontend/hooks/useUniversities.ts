@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { readQueryParam } from "@/lib/urlQuery";
 import { getFiltersMeta, getUniversities } from "@/services/universityApi";
 import type { UniversityCard, UniversityFilterState } from "@/types/university";
 
@@ -29,6 +30,12 @@ export function useUniversities() {
     degrees: [],
     statuses: [],
   });
+
+  // Pre-fill the search from ?q= (e.g. links from the homepage search).
+  useEffect(() => {
+    const q = readQueryParam();
+    if (q) setSearch(q);
+  }, []);
 
   // Load filter options on mount
   useEffect(() => {

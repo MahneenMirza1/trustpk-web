@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readQueryParam } from "@/lib/urlQuery";
 import { getSchemeFilters, getSchemeLocations, getSchemes } from "@/services/schemesApi";
 import type {
   LocationsResponse,
@@ -64,6 +65,14 @@ export function useSchemes(bookmarkIds: number[]) {
     };
   }, []);
 
+  const requestSeq = useRef(0);
+
+  // Pre-fill the search from ?q= (e.g. links from the homepage search).
+  useEffect(() => {
+    const q = readQueryParam();
+    if (q) setFilters((f) => ({ ...f, q }));
+  }, []);
+
   const bookmarkKey = filters.bookmarkedOnly ? bookmarkIds.join(",") : "";
 
   const fetchSchemes = useCallback(async () => {
@@ -74,6 +83,7 @@ export function useSchemes(bookmarkIds: number[]) {
       setLoading(false);
       return;
     }
+    const id = ++requestSeq.current;
     setLoading(true);
     setError(null);
     try {
@@ -92,14 +102,16 @@ export function useSchemes(bookmarkIds: number[]) {
         page,
         page_size: PAGE_SIZE,
       });
+      if (id !== requestSeq.current) return; // a newer request superseded this one
       setSchemes(res.items);
       setTotal(res.total);
       setTotalPages(res.total_pages);
     } catch (err) {
+      if (id !== requestSeq.current) return;
       console.error("Error loading government schemes:", err);
       setError("Unable to load government schemes right now. Please check your connection and try again.");
     } finally {
-      setLoading(false);
+      if (id === requestSeq.current) setLoading(false);
     }
     // bookmarkKey captures bookmark changes only when the bookmark filter is on
     // eslint-disable-next-line react-hooks/exhaustive-deps

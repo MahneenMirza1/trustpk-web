@@ -52,6 +52,14 @@ body {
     @apply text-base leading-relaxed text-ink-muted sm:text-lg;
   }
 
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
   .grid-bg {
     background-image:
       linear-gradient(rgba(23, 105, 224, 0.05) 1px, transparent 1px),

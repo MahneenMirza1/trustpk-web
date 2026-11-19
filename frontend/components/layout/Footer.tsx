@@ -11,11 +11,11 @@ export function Footer() {
         className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-brand-600/25 to-transparent"
         aria-hidden
       />
-      <div className="container-page relative py-16">
-        <div className="grid gap-10 lg:grid-cols-[1.2fr_repeat(4,minmax(0,1fr))]">
-          <div className="max-w-sm">
+      <div className="container-page relative py-10">
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:grid-cols-[1.4fr_repeat(4,minmax(0,1fr))]">
+          <div className="col-span-2 max-w-sm sm:col-span-4 lg:col-span-1">
             <BrandMark href="/" tone="light" showTagline />
-            <p className="mt-5 text-sm leading-relaxed text-white/70">
+            <p className="mt-3 text-sm leading-relaxed text-white/70">
               {siteConfig.tagline}
             </p>
           </div>
@@ -23,9 +23,9 @@ export function Footer() {
           {footerGroups.map((group) => (
             <div key={group.title}>
               <h3 className="text-sm font-semibold text-white">{group.title}</h3>
-              <ul className="mt-4 space-y-2.5">
+              <ul className="mt-3 space-y-2">
                 {group.links.map((link) => (
-                  <li key={`${group.title}-${link.label}`}>
+                  <li key={link.label}>
                     <Link
                       href={link.href}
                       className="text-sm text-white/65 transition hover:text-white"
@@ -39,7 +39,7 @@ export function Footer() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-2 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-8 flex flex-col gap-2 border-t border-white/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-white/55">
             © {year} TrustPK. All rights reserved.
           </p>

@@ -45,7 +45,7 @@ export function ApiStatusBadge() {
   } as const;
 
   return (
-    <Badge variant={variants[state]} className="mb-5">
+    <Badge variant={variants[state]} className="mb-3">
       <span
         className={`h-1.5 w-1.5 rounded-full ${
           state === "connected"
