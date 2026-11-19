@@ -34,6 +34,9 @@ services:
       BACKEND_PORT: ${BACKEND_PORT:-8000}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       ENVIRONMENT: ${ENVIRONMENT:-development}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
+      ENABLE_SCHEME_SCHEDULER: ${ENABLE_SCHEME_SCHEDULER:-true}
+      SCHEME_UPDATE_INTERVAL_DAYS: ${SCHEME_UPDATE_INTERVAL_DAYS:-7}
     depends_on:
       db:
         condition: service_healthy

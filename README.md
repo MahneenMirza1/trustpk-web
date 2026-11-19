@@ -99,6 +99,107 @@ FastAPI interactive docs are available at:
 
 http://localhost:8000/docs
 
+## Government Schemes Module
+
+Federal and regional (Punjab, Sindh, KP, Balochistan, ICT, AJK, GB) schemes with region → district → city
+filtering, a transparent eligibility engine, weekly verification of official portals, and an admin panel.
+
+| Page | URL |
+| --- | --- |
+| Schemes dashboard | http://localhost:3000/schemes |
+| Scheme detail | http://localhost:3000/schemes/benazir-kafaalat |
+| Admin panel | http://localhost:3000/admin |
+
+**Setup.** Nothing extra is needed: tables are created and the verified seed dataset
+(`backend/app/data/schemes_seed.py`) is loaded automatically on backend startup. Seeding only inserts missing
+records, so admin edits survive restarts. To use the admin panel, set a secret in `.env` and rebuild:
+
+```bash
+ADMIN_API_TOKEN=<long random string>      # admin API is disabled when empty
+ENABLE_SCHEME_SCHEDULER=true              # weekly verification agent
+SCHEME_UPDATE_INTERVAL_DAYS=7
+```
+
+**Data policy.** Every scheme links to an HTTPS government (`.gov.pk`, `.gop.pk`, `.gos.pk`, `.gob.pk`, `.gkp.pk`)
+or statutory-body domain. Records whose details were read from the official page are marked verified, with the
+source and date in `verification_notes`. Records whose portal exists but whose details could not be read are stored
+as **Verification Pending**, with no benefits or eligibility filled in, and appear in the admin review queue.
+No dates are ever guessed.
+
+**Statuses.** Program status (Active / Suspended / Expired / Verification Pending) is separate from application
+status (Open / Closed / Rolling / Unknown). A passed closing date closes the application window only. A program is
+marked Expired only when a verified expiry date passes.
+
+**Eligibility.** `POST /api/schemes/{slug}/eligibility` and `POST /api/schemes/recommendations` evaluate a
+citizen profile against each scheme's `eligibility_rules` and return a checklist:
+Eligible / Potentially Eligible / Not Eligible / Insufficient Information. The profile lives in the browser's
+localStorage and is never stored on the server.
+
+**Weekly verification agent** (`backend/app/services/schemes/monitor.py`). Honours robots.txt and rate-limits each
+host. It detects unreachable pages, off-domain redirects, hijacked/defaced content, and page changes (including
+deadline/status wording). It also discovers new programmes on official listing pages. Uncertain findings go to the
+admin review queue; scheme facts are never rewritten automatically. Admins can trigger a run from the
+**Update history** tab.
+
+**Tests.**
+
+```bash
+cd backend
+python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt   # Linux/macOS: .venv/bin/pip
+.venv/Scripts/python -m pytest      # uses in-memory SQLite; no database needed
+```
+
+## Scholarships Module
+
+National and international scholarships (Bachelor's → Postdoc) with semantic matching, an explainable
+eligibility checker, deadline tracking, and an admin approval pipeline.
+
+| Page | URL |
+| --- | --- |
+| Dashboard (Discover / For You / Saved & Tracking / Calendar) | http://localhost:3000/scholarships |
+| Detail page | http://localhost:3000/scholarships/fulbright-pakistan-degree |
+| Admin (switch to "Scholarships") | http://localhost:3000/admin |
+
+**Setup.** Nothing extra is needed. Tables, the pgvector HNSW index and the verified seed dataset
+(`backend/app/data/scholarships_seed.py`) are created on startup, and embeddings are computed in the background.
+The embedding model (`BAAI/bge-small-en-v1.5`, via `fastembed`) is downloaded once at image build time and runs
+locally on CPU, so no API key is needed and no student data leaves the server. Optional settings:
+
+```bash
+ENABLE_SCHOLARSHIP_SCHEDULER=true
+SCHOLARSHIP_UPDATE_INTERVAL_DAYS=7
+EMBEDDING_BACKEND=fastembed     # or "hashing" (deterministic fallback; used automatically if the model can't load)
+```
+
+**How matching works.** Each scholarship's name, provider, fields and description are embedded into a `vector(384)`
+column. A student profile (field, interests, goals, achievements, desired degree, countries) is embedded and compared
+with pgvector cosine distance. Relevance is the stronger of whole-document similarity and best listed-field similarity,
+with a field taxonomy recognising related terms (Zoology ↔ Genetics ↔ Biotechnology ↔ Life Sciences). Ranking also
+weighs eligibility, the application window, preferred countries and funding.
+**Qualification decisions are rule-based only** (`services/scholarships/eligibility.py`): CGPA/percentage, prior
+education, age (per degree level), IELTS/TOEFL/GRE, work and research experience, nationality, province and financial
+need. Semantic similarity alone never rejects anyone. A weak field match becomes "confirm with provider".
+
+**Statuses.** Programme status (Active / Expired = discontinued / Verification Pending) is separate from application
+status (Open / Upcoming / Closed / Unknown). A passed verified deadline closes the window automatically; the programme
+stays Active.
+
+**Alerts & tracking.** Saved scholarships, Interested/Planning/Applying/Submitted tracking, 30/15/7/3-day reminders
+and the student profile live in the browser's localStorage. The project has no user accounts or email service yet,
+so notifications are in-app only.
+
+**Weekly collector** (`services/scholarships/collector.py`). Checks every official page (robots.txt, rate-limited)
+for broken or hijacked links and content/deadline changes, applies date rules, and discovers programmes from the EU
+Erasmus Mundus catalogue and the HEC listing into the **Discovered** queue. Nothing is published until an admin
+approves it. Approved items are published as Verification Pending.
+
+**Tests.** `cd backend && .venv/Scripts/python -m pytest` runs the suite on SQLite with the fallback embedder.
+To check matching accuracy with the real model, run the same suite inside the backend image:
+
+```bash
+docker run --rm -v "$PWD/backend:/src" -w /src trustpk-web-backend sh -c "pip install -q pytest && python -m pytest"
+```
+
 ## Architecture
 
 See [docs/architecture.md](docs/architecture.md) for the Day 1 architecture and planned future integrations.

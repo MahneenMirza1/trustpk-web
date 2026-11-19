@@ -23,6 +23,18 @@ class Settings(BaseSettings):
     job_update_interval_hours: int = 12
     enable_job_scheduler: bool = True
 
+    # Government Schemes module
+    enable_scheme_scheduler: bool = True
+    scheme_update_interval_days: int = 7
+    # Shared secret for /api/admin/* endpoints. Admin API is disabled when empty.
+    admin_api_token: str = ""
+
+    # Scholarships module
+    enable_scholarship_scheduler: bool = True
+    scholarship_update_interval_days: int = 7
+    embedding_backend: str = "fastembed"  # fastembed | hashing
+    embedding_cache_dir: str = "/app/.fastembed_cache"
+
     @property
     def cors_origins(self) -> list[str]:
         """Allowed CORS origins derived from FRONTEND_URL."""

@@ -75,3 +75,125 @@ def stop_scheduler():
     if _scheduler_task and not _scheduler_task.done():
         _scheduler_task.cancel()
         logger.info("Background jobs sync task cancelled.")
+
+
+# ---------------------------------------------------------------------------
+# Government Schemes weekly verification agent
+# ---------------------------------------------------------------------------
+_scheme_task: asyncio.Task | None = None
+
+
+async def _run_weekly_scheme_checks():
+    """Seed verified schemes, then run the verification agent on a weekly cadence.
+
+    The last run time is read from scheme_sync_logs so restarts do not trigger extra crawls.
+    """
+    from sqlalchemy import select
+
+    from app.models.government_scheme import SchemeSyncLog
+    from app.services.schemes.monitor import SchemeMonitor
+
+    settings = get_settings()
+    interval = max(1, settings.scheme_update_interval_days) * 86400
+    await asyncio.sleep(30)  # let the API start serving first
+
+    while _is_scheme_running:
+        try:
+            db = SessionLocal()
+            try:
+                last = db.scalar(select(SchemeSyncLog).where(SchemeSyncLog.trigger == "scheduled")
+                                 .order_by(SchemeSyncLog.id.desc()).limit(1))
+                now = datetime.now(timezone.utc)
+                due_in = 0.0
+                if last and last.started_at:
+                    due_in = interval - (now - last.started_at).total_seconds()
+                if due_in <= 0:
+                    logger.info("Running weekly government schemes verification.")
+                    await SchemeMonitor(db).run(trigger="scheduled")
+                    due_in = interval
+            finally:
+                db.close()
+            await asyncio.sleep(min(max(due_in, 60), 6 * 3600))  # re-evaluate at least every 6h
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.error(f"Error in weekly scheme verification: {e}", exc_info=True)
+            await asyncio.sleep(3600)
+
+
+_is_scheme_running = False
+
+
+def start_scheme_scheduler():
+    global _scheme_task, _is_scheme_running
+    if not get_settings().enable_scheme_scheduler:
+        logger.info("Government Schemes scheduler is disabled in settings.")
+        return
+    if _scheme_task is None or _scheme_task.done():
+        _is_scheme_running = True
+        _scheme_task = asyncio.create_task(_run_weekly_scheme_checks())
+
+
+def stop_scheme_scheduler():
+    global _is_scheme_running
+    _is_scheme_running = False
+    if _scheme_task and not _scheme_task.done():
+        _scheme_task.cancel()
+
+
+# ---------------------------------------------------------------------------
+# Scholarships weekly data collector
+# ---------------------------------------------------------------------------
+_scholarship_task: asyncio.Task | None = None
+_is_scholarship_running = False
+
+
+async def _run_weekly_scholarship_collection():
+    from sqlalchemy import select
+
+    from app.models.scholarship import ScholarshipSyncLog
+    from app.services.scholarships.collector import ScholarshipCollector
+    from app.services.scholarships.matching import refresh_embeddings
+
+    interval = max(1, get_settings().scholarship_update_interval_days) * 86400
+    await asyncio.sleep(90)  # after startup embedding + scheme checks
+
+    while _is_scholarship_running:
+        try:
+            db = SessionLocal()
+            try:
+                last = db.scalar(select(ScholarshipSyncLog).where(ScholarshipSyncLog.trigger == "scheduled")
+                                 .order_by(ScholarshipSyncLog.id.desc()).limit(1))
+                due_in = 0.0
+                if last and last.started_at:
+                    due_in = interval - (datetime.now(timezone.utc) - last.started_at).total_seconds()
+                if due_in <= 0:
+                    logger.info("Running weekly scholarship data collection.")
+                    await ScholarshipCollector(db).run(trigger="scheduled")
+                    await asyncio.to_thread(refresh_embeddings, db)
+                    due_in = interval
+            finally:
+                db.close()
+            await asyncio.sleep(min(max(due_in, 60), 6 * 3600))
+        except asyncio.CancelledError:
+            break
+        except Exception as e:
+            logger.error(f"Error in weekly scholarship collection: {e}", exc_info=True)
+            await asyncio.sleep(3600)
+
+
+def start_scholarship_scheduler():
+    global _scholarship_task, _is_scholarship_running
+    if not get_settings().enable_scholarship_scheduler:
+        logger.info("Scholarship scheduler is disabled in settings.")
+        return
+    if _scholarship_task is None or _scholarship_task.done():
+        _is_scholarship_running = True
+        _scholarship_task = asyncio.create_task(_run_weekly_scholarship_collection())
+
+
+def stop_scholarship_scheduler():
+    global _is_scholarship_running
+    _is_scholarship_running = False
+    if _scholarship_task and not _scholarship_task.done():
+        _scholarship_task.cancel()
