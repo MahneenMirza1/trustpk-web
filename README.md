@@ -17,7 +17,7 @@ TrustPK is a unified web platform for Pakistani citizens. It will bring together
 - User authentication and profiles
 - Admin management
 
-Implemented so far: universities, government jobs, government schemes and scholarships. The other items above are planned.
+Implemented so far: universities, government jobs, government schemes, scholarships, and user authentication with roles. The other items above are planned.
 
 ## Technology Stack
 
@@ -111,6 +111,29 @@ FastAPI interactive docs are available at:
 
 http://localhost:8000/docs
 
+## Authentication & Roles
+
+Email/password accounts with email OTP verification, password recovery, and two roles: **User**
+(public signup) and **Admin** (created on the server only). Sessions use HttpOnly cookies with CSRF
+protection, and the backend enforces every permission. Full details: [docs/authentication.md](docs/authentication.md).
+
+| Page | URL |
+| --- | --- |
+| Sign up / log in | http://localhost:3000/signup · http://localhost:3000/login |
+| User dashboard / profile | http://localhost:3000/dashboard · http://localhost:3000/profile |
+| Admin login / console | http://localhost:3000/admin/login · http://localhost:3000/admin |
+
+**Setup.**
+
+1. Set `SECRET_KEY` in `.env` (required in production).
+2. For real emails, set `EMAIL_BACKEND=smtp` and the `SMTP_*` values. Until then, codes appear in
+   `docker compose logs backend` under `[DEV EMAIL]`.
+3. Create an administrator:
+
+```bash
+docker compose exec backend python -m app.services.auth.create_admin --email you@example.com --name "Your Name"
+```
+
 ## Government Schemes Module
 
 Federal and regional (Punjab, Sindh, KP, Balochistan, ICT, AJK, GB) schemes with region → district → city
@@ -124,10 +147,11 @@ filtering, a transparent eligibility engine, weekly verification of official por
 
 **Setup.** Nothing extra is needed: tables are created and the verified seed dataset
 (`backend/app/data/schemes_seed.py`) is loaded automatically on backend startup. Seeding only inserts missing
-records, so admin edits survive restarts. To use the admin panel, set a secret in `.env` and rebuild:
+records, so admin edits survive restarts. The admin panel needs an administrator account (see
+**Authentication & Roles**). Optional settings:
 
 ```bash
-ADMIN_API_TOKEN=<long random string>      # admin API is disabled when empty
+ADMIN_API_TOKEN=<long random string>      # optional: X-Admin-Token for scripts
 ENABLE_SCHEME_SCHEDULER=true              # weekly verification agent
 SCHEME_UPDATE_INTERVAL_DAYS=7
 ```

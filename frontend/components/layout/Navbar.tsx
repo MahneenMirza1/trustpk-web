@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { LogOut, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { BrandMark } from "@/components/common/BrandMark";
 import { Button } from "@/components/common/Button";
 import { aiNav, primaryNav } from "@/lib/site";
+import { useAuth } from "@/components/auth/AuthProvider";
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/") return pathname === "/";
@@ -101,12 +102,7 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           {/* Auth buttons on tablet+; mobile gets them inside hamburger */}
           <div className="hidden items-center gap-2 md:flex xl:flex">
-            <Button href="/login" variant="ghost" size="sm">
-              Login
-            </Button>
-            <Button href="/signup" size="sm">
-              Sign Up
-            </Button>
+            <AuthActions />
           </div>
 
           {/* Hamburger for mobile + tablet */}
@@ -156,16 +152,48 @@ export function Navbar() {
               );
             })}
             <div className="mt-3 grid grid-cols-1 gap-2 border-t border-surface-border pt-4 md:hidden">
-              <Button href="/login" variant="outline" className="w-full">
-                Login
-              </Button>
-              <Button href="/signup" className="w-full">
-                Sign Up
-              </Button>
+              <AuthActions mobile />
             </div>
           </nav>
         </div>
       ) : null}
     </header>
+  );
+}
+
+/** Login/Sign up for visitors; Dashboard (or Admin) and Log out once signed in. */
+function AuthActions({ mobile = false }: { mobile?: boolean }) {
+  const { user, loading, logout } = useAuth();
+  const router = useRouter();
+  const full = mobile ? "w-full" : "";
+
+  if (loading) return <span className={mobile ? "h-10" : "h-9 w-40"} aria-hidden />;
+  if (!user) {
+    return (
+      <>
+        <Button href="/login" variant={mobile ? "outline" : "ghost"} size={mobile ? "md" : "sm"} className={full}>
+          Login
+        </Button>
+        <Button href="/signup" size={mobile ? "md" : "sm"} className={full}>
+          Sign Up
+        </Button>
+      </>
+    );
+  }
+  const isAdmin = user.role === "admin";
+  const signOut = async () => {
+    await logout();
+    router.replace(isAdmin ? "/admin/login?notice=logout" : "/login?notice=logout");
+  };
+  return (
+    <>
+      <Button href={isAdmin ? "/admin" : "/dashboard"} variant={mobile ? "outline" : "ghost"} size={mobile ? "md" : "sm"} className={full}>
+        {isAdmin ? "Admin" : "Dashboard"}
+      </Button>
+      <Button type="button" variant="secondary" size={mobile ? "md" : "sm"} className={full} onClick={signOut}>
+        <LogOut className="mr-1.5 h-4 w-4" aria-hidden />
+        Log out
+      </Button>
+    </>
   );
 }

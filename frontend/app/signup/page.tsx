@@ -1,10 +1,8 @@
-import { PlaceholderPage } from "@/components/common/PlaceholderPage";
+import type { Metadata } from "next";
+import { SignupForm } from "@/components/auth/SignupForm";
 
-export default function SignupPage() {
-  return (
-    <PlaceholderPage
-      title="Sign Up"
-      description="User registration will be implemented in a later module."
-    />
-  );
+export const metadata: Metadata = { title: "Sign up" };
+
+export default function Page() {
+  return <SignupForm />;
 }

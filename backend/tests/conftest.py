@@ -7,6 +7,8 @@ os.environ["ADMIN_API_TOKEN"] = "test-admin-token"
 os.environ["ENABLE_JOB_SCHEDULER"] = "false"
 os.environ["ENABLE_SCHEME_SCHEDULER"] = "false"
 os.environ["ENABLE_SCHOLARSHIP_SCHEDULER"] = "false"
+os.environ["EMAIL_BACKEND"] = "memory"  # OTP emails are captured, never sent
+os.environ["SECRET_KEY"] = "test-secret-key-for-otp-hashing-0123456789"
 # Deterministic embedder for tests; the real model is exercised in tests/test_semantic_model.py when available.
 os.environ.setdefault("EMBEDDING_BACKEND", "hashing")
 

@@ -1,11 +1,11 @@
 import asyncio
 import logging
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select, text
 
-from app.api.routes import health, jobs, scholarships, schemes, universities
+from app.api.routes import admin_users, auth, health, jobs, scholarships, schemes, universities
 from app.core.config import get_settings
 from app.db.database import Base, SessionLocal, engine
 from app.models.university import University
@@ -52,6 +52,7 @@ def _seed_universities_if_empty(db) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_auth_settings()  # refuse unsafe production config before serving
     if engine.dialect.name == "postgresql":
         with engine.begin() as conn:
             conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
@@ -91,7 +92,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if settings.is_production:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
+
+
 app.include_router(health.router)
+app.include_router(auth.router)
+app.include_router(admin_users.router)
 app.include_router(universities.router)
 app.include_router(jobs.router)
 app.include_router(schemes.router)

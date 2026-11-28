@@ -8,7 +8,6 @@ import {
   ExternalLink,
   History,
   ListChecks,
-  LogOut,
   Pencil,
   Plus,
   Power,
@@ -40,7 +39,7 @@ const SEVERITY_CLS: Record<string, string> = {
   low: "border-surface-border bg-page text-ink-muted",
 };
 
-export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLogout: () => void }) {
+export function AdminSchemesDashboard({ onAuthError }: { onAuthError: () => void }) {
   const [tab, setTab] = useState<Tab>("schemes");
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [schemes, setSchemes] = useState<AdminSchemeItem[]>([]);
@@ -57,10 +56,10 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
   const fail = useCallback(
     (err: unknown) => {
       const status = typeof err === "object" && err && "status" in err ? (err as { status: number }).status : 0;
-      if (status === 401) return onLogout();
+      if (status === 401) return onAuthError();
       setError(err instanceof Error ? err.message : "Request failed.");
     },
-    [onLogout]
+    [onAuthError]
   );
 
   const loadAll = useCallback(async () => {
@@ -68,11 +67,11 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
     setError(null);
     try {
       const [s, list, r, c, y] = await Promise.all([
-        adminApi.stats(token),
-        adminApi.list(token),
-        adminApi.reviewItems(token),
-        adminApi.changeLogs(token),
-        adminApi.syncLogs(token),
+        adminApi.stats(),
+        adminApi.list(),
+        adminApi.reviewItems(),
+        adminApi.changeLogs(),
+        adminApi.syncLogs(),
       ]);
       setStats(s);
       setSchemes(list);
@@ -84,7 +83,7 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
     } finally {
       setLoading(false);
     }
-  }, [token, fail]);
+  }, [fail]);
 
   useEffect(() => {
     loadAll();
@@ -114,28 +113,28 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
   const openEditor = async (id: number | null) => {
     if (id === null) return setEditor({ open: true, scheme: null });
     try {
-      setEditor({ open: true, scheme: await adminApi.get(token, id) });
+      setEditor({ open: true, scheme: await adminApi.get(id) });
     } catch (err) {
       fail(err);
     }
   };
 
   const save = async (payload: SchemeWritePayload) => {
-    if (editor.scheme) await adminApi.update(token, editor.scheme.id, payload);
-    else await adminApi.create(token, payload);
+    if (editor.scheme) await adminApi.update(editor.scheme.id, payload);
+    else await adminApi.create(payload);
     setNotice(editor.scheme ? "Scheme updated." : "Scheme created.");
     await loadAll();
   };
 
   const resolve = async (item: ReviewItem, status: "resolved" | "dismissed") => {
     const note = window.prompt(`${status === "resolved" ? "Resolution" : "Dismissal"} note (optional):`) ?? undefined;
-    await act(item.id, () => adminApi.resolveItem(token, item.id, status, note), `Review item ${status}.`);
+    await act(item.id, () => adminApi.resolveItem(item.id, status, note), `Review item ${status}.`);
   };
 
   const runSync = async () => {
     setNotice(null);
     try {
-      const res = await adminApi.runSync(token);
+      const res = await adminApi.runSync();
       setNotice(`${res.message} This usually takes a few minutes.`);
     } catch (err) {
       fail(err);
@@ -172,9 +171,6 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={loadAll} className="gap-1.5">
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={onLogout} className="gap-1.5">
-            <LogOut className="h-4 w-4" /> Sign out
           </Button>
         </div>
       </div>
@@ -276,7 +272,7 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
                           disabled={busyId === s.id}
                           onClick={() => {
                             const note = window.prompt("Verification note (source page and what you checked):");
-                            if (note !== null) act(s.id, () => adminApi.verify(token, s.id, note), `${s.name} marked verified.`);
+                            if (note !== null) act(s.id, () => adminApi.verify(s.id, note), `${s.name} marked verified.`);
                           }}
                         >
                           Verify
@@ -289,7 +285,7 @@ export function AdminSchemesDashboard({ token, onLogout }: { token: string; onLo
                           aria-label={s.is_active ? "Deactivate" : "Activate"}
                           onClick={() => {
                             if (s.is_active && !window.confirm(`Hide "${s.name}" from citizens?`)) return;
-                            act(s.id, () => adminApi.setActive(token, s.id, !s.is_active), s.is_active ? "Scheme deactivated." : "Scheme activated.");
+                            act(s.id, () => adminApi.setActive(s.id, !s.is_active), s.is_active ? "Scheme deactivated." : "Scheme activated.");
                           }}
                         >
                           <Power className={`h-4 w-4 ${s.is_active ? "text-danger" : "text-success"}`} />

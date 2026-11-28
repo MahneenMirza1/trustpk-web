@@ -28,7 +28,7 @@ const SEV: Record<string, string> = {
   low: "border-surface-border bg-page text-ink-muted",
 };
 
-export function AdminScholarshipsDashboard({ token, onAuthError }: { token: string; onAuthError: () => void }) {
+export function AdminScholarshipsDashboard({ onAuthError }: { onAuthError: () => void }) {
   const [tab, setTab] = useState<Tab>("records");
   const [stats, setStats] = useState<ScholarshipAdminStats | null>(null);
   const [rows, setRows] = useState<AdminScholarshipItem[]>([]);
@@ -55,8 +55,8 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
     setError(null);
     try {
       const [a, b, c, d, e, f, g] = await Promise.all([
-        api.stats(token), api.list(token), api.candidates(token), api.reviewItems(token),
-        api.duplicates(token), api.changeLogs(token), api.syncLogs(token),
+        api.stats(), api.list(), api.candidates(), api.reviewItems(),
+        api.duplicates(), api.changeLogs(), api.syncLogs(),
       ]);
       setStats(a); setRows(b); setCandidates(c); setReviews(d); setDups(e); setChanges(f); setSyncs(g);
     } catch (err) {
@@ -64,7 +64,7 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
     } finally {
       setLoading(false);
     }
-  }, [token, fail]);
+  }, [fail]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -89,15 +89,15 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
     .sort((a, b) => (a.days_remaining ?? 0) - (b.days_remaining ?? 0)), [rows]);
 
   const save = async (payload: ScholarshipWritePayload) => {
-    if (editor.s) await api.update(token, editor.s.id, payload);
-    else await api.create(token, payload);
+    if (editor.s) await api.update(editor.s.id, payload);
+    else await api.create(payload);
     setNotice(editor.s ? "Scholarship updated." : "Scholarship created.");
     await load();
   };
 
   const openEditor = async (id: number | null) => {
     if (id === null) return setEditor({ open: true, s: null });
-    try { setEditor({ open: true, s: await api.get(token, id) }); } catch (err) { fail(err); }
+    try { setEditor({ open: true, s: await api.get(id) }); } catch (err) { fail(err); }
   };
 
   const tabs: [Tab, string, typeof ListChecks, number?][] = [
@@ -171,15 +171,15 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
                         <Button type="button" variant="ghost" size="sm" aria-label="Edit" onClick={() => openEditor(r.id)}><Pencil className="h-4 w-4" /></Button>
                         <Button type="button" variant="outline" size="sm" onClick={() => {
                           const note = window.prompt("Verification note (official page checked, what was confirmed):");
-                          if (note !== null) act(() => api.verify(token, r.id, note), `${r.name} verified.`);
+                          if (note !== null) act(() => api.verify(r.id, note), `${r.name} verified.`);
                         }}>Verify</Button>
                         {r.program_status !== "Expired" && (
-                          <Button type="button" variant="ghost" size="sm" onClick={() => window.confirm(`Mark "${r.name}" as a discontinued programme? (Use only when the provider has ended it, not when a round closes.)`) && act(() => api.action(token, r.id, "expire"), "Marked as discontinued.")}>Expire</Button>
+                          <Button type="button" variant="ghost" size="sm" onClick={() => window.confirm(`Mark "${r.name}" as a discontinued programme? (Use only when the provider has ended it, not when a round closes.)`) && act(() => api.action(r.id, "expire"), "Marked as discontinued.")}>Expire</Button>
                         )}
-                        <Button type="button" variant="ghost" size="sm" aria-label={r.is_active ? "Hide" : "Show"} onClick={() => act(() => api.action(token, r.id, r.is_active ? "deactivate" : "activate"), r.is_active ? "Hidden from students." : "Visible again.")}>
+                        <Button type="button" variant="ghost" size="sm" aria-label={r.is_active ? "Hide" : "Show"} onClick={() => act(() => api.action(r.id, r.is_active ? "deactivate" : "activate"), r.is_active ? "Hidden from students." : "Visible again.")}>
                           <Power className={`h-4 w-4 ${r.is_active ? "text-danger" : "text-success"}`} />
                         </Button>
-                        <Button type="button" variant="ghost" size="sm" aria-label="Delete" onClick={() => window.confirm(`Permanently delete "${r.name}" and its history?`) && act(() => api.remove(token, r.id), "Deleted.")}>
+                        <Button type="button" variant="ghost" size="sm" aria-label="Delete" onClick={() => window.confirm(`Permanently delete "${r.name}" and its history?`) && act(() => api.remove(r.id), "Deleted.")}>
                           <Trash2 className="h-4 w-4 text-danger" />
                         </Button>
                       </div>
@@ -202,10 +202,10 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
             <Button type="button" size="sm" disabled={!candidates.length} onClick={() => setSelected(selected.length === candidates.length ? [] : candidates.map((c) => c.id))}>
               {selected.length === candidates.length && candidates.length ? "Clear selection" : "Select all"}
             </Button>
-            <Button type="button" size="sm" variant="outline" disabled={!selected.length} onClick={() => act(() => api.approve(token, selected), `${selected.length} candidate(s) processed.`)}>
+            <Button type="button" size="sm" variant="outline" disabled={!selected.length} onClick={() => act(() => api.approve(selected), `${selected.length} candidate(s) processed.`)}>
               Approve selected ({selected.length})
             </Button>
-            <Button type="button" size="sm" variant="ghost" disabled={!selected.length} onClick={() => act(() => api.reject(token, selected, "Rejected by admin"), "Rejected.")}>
+            <Button type="button" size="sm" variant="ghost" disabled={!selected.length} onClick={() => act(() => api.reject(selected, "Rejected by admin"), "Rejected.")}>
               Reject selected
             </Button>
           </div>
@@ -244,8 +244,8 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
                 </div>
                 <div className="flex gap-2">
                   {r.scholarship_id && <Button type="button" size="sm" variant="outline" onClick={() => openEditor(r.scholarship_id!)}>Edit</Button>}
-                  <Button type="button" size="sm" onClick={() => act(() => api.resolveItem(token, r.id, "resolved", window.prompt("Resolution note:") ?? undefined), "Resolved.")}>Resolve</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => act(() => api.resolveItem(token, r.id, "dismissed"), "Dismissed.")}>Dismiss</Button>
+                  <Button type="button" size="sm" onClick={() => act(() => api.resolveItem(r.id, "resolved", window.prompt("Resolution note:") ?? undefined), "Resolved.")}>Resolve</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => act(() => api.resolveItem(r.id, "dismissed"), "Dismissed.")}>Dismiss</Button>
                 </div>
               </article>
             ))}
@@ -266,7 +266,7 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
                         <p className="font-semibold text-navy">#{x.id} {x.name}</p>
                         <p className="text-xs text-ink-muted">{x.provider} · {x.program_status}</p>
                         <Button type="button" size="sm" variant="outline" className="mt-2"
-                          onClick={() => window.confirm(`Keep #${x.id} and delete #${other.id}?`) && act(() => api.merge(token, x.id, other.id), "Duplicate removed.")}>
+                          onClick={() => window.confirm(`Keep #${x.id} and delete #${other.id}?`) && act(() => api.merge(x.id, other.id), "Duplicate removed.")}>
                           Keep this, delete other
                         </Button>
                       </div>
@@ -283,7 +283,7 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-bold text-navy">Upcoming verified deadlines</h2>
             <Button type="button" size="sm" variant="outline" onClick={() => act(async () => {
-              const r = await api.applyDateRules(token);
+              const r = await api.applyDateRules();
               setNotice(`${r.updated} status change(s) applied.`);
             }, "Date rules applied.")}>Apply date rules now</Button>
           </div>
@@ -303,7 +303,7 @@ export function AdminScholarshipsDashboard({ token, onAuthError }: { token: stri
           <section className="space-y-3 rounded-2xl border border-surface-border bg-white p-5 shadow-card">
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-navy">Data collection runs</h2>
-              <Button type="button" size="sm" className="gap-1.5" onClick={() => act(() => api.runSync(token), "Update started — takes a few minutes. Refresh to see progress.")}>
+              <Button type="button" size="sm" className="gap-1.5" onClick={() => act(() => api.runSync(), "Update started — takes a few minutes. Refresh to see progress.")}>
                 <RefreshCw className="h-4 w-4" /> Run now
               </Button>
             </div>

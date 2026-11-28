@@ -29,9 +29,9 @@ trustpk-web/
 │   ├── app/
 │   │   ├── main.py              # app factory: CORS, routers, startup (tables, seeds, schedulers)
 │   │   ├── api/
-│   │   │   ├── deps.py          # shared dependencies (admin-token guard)
+│   │   │   ├── deps.py          # auth dependencies: require_user, require_admin, CSRF check
 │   │   │   └── routes/          # thin HTTP layer: one router per module
-│   │   ├── core/config.py       # environment settings
+│   │   ├── core/                # settings (config.py), TLS context + bundled CA intermediates
 │   │   ├── db/database.py       # engine, session, declarative Base
 │   │   ├── models/              # SQLAlchemy ORM tables
 │   │   ├── schemas/             # Pydantic request/response models
@@ -40,6 +40,7 @@ trustpk-web/
 │   │   │   ├── schemes/         # eligibility, status rules, URL validation, verifier, seed
 │   │   │   ├── scholarships/    # eligibility, embeddings, matching, collector, seed
 │   │   │   ├── universities/    # search, cards, merit, assistant (Q&A), seed
+│   │   │   ├── auth/            # passwords, sessions, OTP email, rate limits, flows, admin CLI
 │   │   │   └── scheduler.py     # background loops for all modules
 │   │   └── data/                # static reference and seed datasets (no logic)
 │   └── tests/                   # pytest; runs on in-memory SQLite
@@ -49,6 +50,7 @@ trustpk-web/
 │   │   ├── common/              # shared UI primitives (Button, Card, Badge, ...)
 │   │   ├── layout/              # Navbar, Footer
 │   │   ├── home/ jobs/ schemes/ scholarships/ universities/   # feature components
+│   │   ├── auth/                # AuthProvider, RequireAuth, login/signup/OTP forms, account panels
 │   │   ├── splash/              # splash screen
 │   │   └── chatbot/             # UI scaffolding for the planned AI assistant (not wired yet)
 │   ├── hooks/                   # data-fetching and browser-storage hooks
@@ -80,9 +82,15 @@ trustpk-web/
   allowlists, and nothing is guessed.
 - Programme status and application-window status are separate. Date rules only act on verified dates.
 - Automated checks never rewrite facts. Uncertain findings go to the admin review queue.
-- Citizen and student profiles stay in browser localStorage and are never stored on the server.
+- Citizen and student eligibility profiles stay in browser localStorage and are never stored on the server.
+  Account data (name, email, hashed password) is stored only for registered users.
+
+## Authentication
+
+Session cookies, email OTP, User/Admin roles. See [authentication.md](authentication.md) for the workflows,
+schema, endpoints, security controls and settings.
 
 ## Planned (not implemented yet)
 
-Authentication and user profiles, website/phishing verification, fake-news verification, an LLM-based
-assistant (`/ai`; `components/chatbot/` holds the UI scaffolding), and notifications.
+Website/phishing verification, fake-news verification, an LLM-based assistant (`/ai`;
+`components/chatbot/` holds the UI scaffolding), and notifications.

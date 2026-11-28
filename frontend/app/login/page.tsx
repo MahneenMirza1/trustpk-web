@@ -1,10 +1,13 @@
-import { PlaceholderPage } from "@/components/common/PlaceholderPage";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { LoginForm } from "@/components/auth/LoginForm";
 
-export default function LoginPage() {
+export const metadata: Metadata = { title: "Log in" };
+
+export default function Page() {
   return (
-    <PlaceholderPage
-      title="Login"
-      description="Authentication will be implemented in a later module."
-    />
+    <Suspense>
+      <LoginForm portal="user" />
+    </Suspense>
   );
 }

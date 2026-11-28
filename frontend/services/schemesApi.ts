@@ -2,7 +2,7 @@
  * API service for the TrustPK Government Schemes module.
  */
 
-import { ApiError, apiGet, apiPost, getApiBaseUrl } from "@/services/api";
+import { apiGet, apiPost, apiRequest } from "@/services/api";
 import type {
   AdminSchemeDetail,
   AdminSchemeItem,
@@ -60,48 +60,26 @@ export const getRecommendations = (profile: SchemeProfile, limit = 9) =>
   });
 
 // ------------------------------------------------------------------ admin
-async function adminRequest<T>(token: string, path: string, method = "GET", body?: unknown): Promise<T> {
-  const response = await fetch(`${getApiBaseUrl()}${path}`, {
-    method,
-    headers: {
-      Accept: "application/json",
-      "X-Admin-Token": token,
-      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    let message = `Request failed: ${response.status}`;
-    try {
-      const data = await response.json();
-      if (typeof data?.detail === "string") message = data.detail;
-      else if (Array.isArray(data?.detail)) message = data.detail.map((d: { msg: string }) => d.msg).join("; ");
-    } catch {
-      /* non-JSON error */
-    }
-    throw new ApiError(message, response.status);
-  }
-  return response.json() as Promise<T>;
-}
+/** Admin endpoints use the logged-in admin session (HttpOnly cookie) and the CSRF header. */
+const adminRequest = <T,>(path: string, method = "GET", body?: unknown) => apiRequest<T>(path, method, body);
 
 export const adminApi = {
-  stats: (t: string) => adminRequest<AdminStats>(t, "/api/admin/schemes/stats"),
-  list: (t: string) => adminRequest<AdminSchemeItem[]>(t, "/api/admin/schemes"),
-  get: (t: string, id: number) => adminRequest<AdminSchemeDetail>(t, `/api/admin/schemes/${id}`),
-  create: (t: string, body: SchemeWritePayload) =>
-    adminRequest<AdminSchemeDetail>(t, "/api/admin/schemes", "POST", body),
-  update: (t: string, id: number, body: SchemeWritePayload) =>
-    adminRequest<AdminSchemeDetail>(t, `/api/admin/schemes/${id}`, "PUT", body),
-  verify: (t: string, id: number, note?: string) =>
-    adminRequest<AdminSchemeDetail>(t, `/api/admin/schemes/${id}/verify`, "POST", { note: note || null }),
-  setActive: (t: string, id: number, active: boolean) =>
-    adminRequest<AdminSchemeDetail>(t, `/api/admin/schemes/${id}/${active ? "activate" : "deactivate"}`, "POST"),
-  reviewItems: (t: string, status = "open") =>
-    adminRequest<ReviewItem[]>(t, `/api/admin/schemes/review-items?status=${status}`),
-  resolveItem: (t: string, id: number, status: "resolved" | "dismissed", note?: string) =>
-    adminRequest<ReviewItem>(t, `/api/admin/schemes/review-items/${id}/resolve`, "POST", { status, note: note || null }),
-  changeLogs: (t: string) => adminRequest<ChangeLog[]>(t, "/api/admin/schemes/change-logs?limit=200"),
-  syncLogs: (t: string) => adminRequest<SyncLog[]>(t, "/api/admin/schemes/sync-logs"),
-  runSync: (t: string) => adminRequest<{ message: string }>(t, "/api/admin/schemes/sync", "POST"),
+  stats: () => adminRequest<AdminStats>("/api/admin/schemes/stats"),
+  list: () => adminRequest<AdminSchemeItem[]>("/api/admin/schemes"),
+  get: (id: number) => adminRequest<AdminSchemeDetail>(`/api/admin/schemes/${id}`),
+  create: (body: SchemeWritePayload) =>
+    adminRequest<AdminSchemeDetail>("/api/admin/schemes", "POST", body),
+  update: (id: number, body: SchemeWritePayload) =>
+    adminRequest<AdminSchemeDetail>(`/api/admin/schemes/${id}`, "PUT", body),
+  verify: (id: number, note?: string) =>
+    adminRequest<AdminSchemeDetail>(`/api/admin/schemes/${id}/verify`, "POST", { note: note || null }),
+  setActive: (id: number, active: boolean) =>
+    adminRequest<AdminSchemeDetail>(`/api/admin/schemes/${id}/${active ? "activate" : "deactivate"}`, "POST"),
+  reviewItems: (status = "open") =>
+    adminRequest<ReviewItem[]>(`/api/admin/schemes/review-items?status=${status}`),
+  resolveItem: (id: number, status: "resolved" | "dismissed", note?: string) =>
+    adminRequest<ReviewItem>(`/api/admin/schemes/review-items/${id}/resolve`, "POST", { status, note: note || null }),
+  changeLogs: () => adminRequest<ChangeLog[]>("/api/admin/schemes/change-logs?limit=200"),
+  syncLogs: () => adminRequest<SyncLog[]>("/api/admin/schemes/sync-logs"),
+  runSync: () => adminRequest<{ message: string }>("/api/admin/schemes/sync", "POST"),
 };

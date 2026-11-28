@@ -1,10 +1,13 @@
-import { PlaceholderPage } from "@/components/common/PlaceholderPage";
+import type { Metadata } from "next";
+import { RequireAuth } from "@/components/auth/RequireAuth";
+import { UserDashboard } from "@/components/auth/UserDashboard";
 
-export default function DashboardPage() {
+export const metadata: Metadata = { title: "Dashboard" };
+
+export default function Page() {
   return (
-    <PlaceholderPage
-      title="Dashboard"
-      description="Your personal TrustPK dashboard will be available after authentication is connected."
-    />
+    <RequireAuth role="user">
+      <UserDashboard />
+    </RequireAuth>
   );
 }
