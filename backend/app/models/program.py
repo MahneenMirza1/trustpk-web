@@ -1,9 +1,10 @@
 from datetime import date
 from typing import TYPE_CHECKING, Any
-from sqlalchemy import Date, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import JSON, Date, ForeignKey, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.data.universities_seed import ADMISSION_YEAR
 from app.db.database import Base
 
 if TYPE_CHECKING:
@@ -23,7 +24,8 @@ class Program(Base):
     department: Mapped[str] = mapped_column(String(255), nullable=False, default="General Faculty", index=True)
 
     # Dynamic merit formula & cutoffs
-    merit_formula: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # JSONB on PostgreSQL; plain JSON elsewhere (SQLite in tests).
+    merit_formula: Mapped[dict[str, Any] | None] = mapped_column(JSON().with_variant(JSONB(), "postgresql"), nullable=True)
     last_closing_merit: Mapped[float | None] = mapped_column(Numeric(6, 2), nullable=True)
     closing_merit_display: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
@@ -42,7 +44,7 @@ class Program(Base):
 
     # Official verification source
     source_url: Mapped[str] = mapped_column(String(1000), nullable=False)
-    effective_year: Mapped[int] = mapped_column(Integer, nullable=False, default=2026, index=True)
+    effective_year: Mapped[int] = mapped_column(Integer, nullable=False, default=ADMISSION_YEAR, index=True)
     last_verified: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     # Relationships

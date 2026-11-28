@@ -1,5 +1,12 @@
 """HEC-recognised, in-process and illegal/unrecognised universities (official HEC sources)."""
 
+from datetime import date
+
+# When this dataset was last checked against the official sources, and the admission session it describes.
+# Update both when the dataset is re-verified.
+DATASET_VERIFIED_ON = date(2026, 9, 20)
+ADMISSION_YEAR = 2026
+
 HEC_RECOGNIZED_URL = "https://www.hec.gov.pk/english/universities/pages/recognised.aspx"
 HEC_ILLEGAL_URL = "https://www.hec.gov.pk/english/universities/pages/illegal-dais.aspx"
 

@@ -4,9 +4,9 @@ import logging
 import re
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
-import httpx
 
 from app.services.jobs.scrapers.base import (
+    official_portal_client,
     BaseJobScraper,
     ScrapedJob,
     normalize_category,
@@ -40,7 +40,7 @@ class KPPSCJobScraper(BaseJobScraper):
         url = "https://www.kppsc.gov.pk/"
 
         try:
-            async with httpx.AsyncClient(timeout=25.0, verify=False, follow_redirects=True) as client:
+            async with official_portal_client(timeout=25.0) as client:
                 resp = await client.get(url, headers=headers)
                 if resp.status_code != 200:
                     logger.warning(f"KPPSC returned status {resp.status_code}")

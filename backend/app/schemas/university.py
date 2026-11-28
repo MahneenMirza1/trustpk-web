@@ -116,7 +116,7 @@ class UniversityCardResponse(BaseModel):
     admission_policy_status: str = "Available"
     programs_count: int = 0
     sample_programs: list[str] = []
-    last_verified_display: str = "20 September 2026"
+    last_verified_display: str = "Not verified yet"
 
     # Closing merit, deadline, hostel and route charges
     latest_closing_merit: float | None = None

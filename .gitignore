@@ -54,6 +54,8 @@ Desktop.ini
 
 # Misc
 *.pem
+# Public CA intermediates for outbound fetchers (certificates, not keys).
+!backend/app/core/certs/*.pem
 coverage/
 .turbo/
 powershell.bat

@@ -23,6 +23,7 @@ from bs4 import BeautifulSoup
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.tls import ssl_context
 from app.data.schemes_seed import DISCOVERY_SOURCES
 from app.models.government_scheme import GovernmentScheme, SchemeChangeLog, SchemeReviewItem, SchemeSyncLog
 from app.services.schemes.status import compute_statuses
@@ -252,7 +253,7 @@ class SchemeMonitor:
         error_message = None
         try:
             schemes = self.db.scalars(select(GovernmentScheme).where(GovernmentScheme.is_active.is_(True))).all()
-            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT, follow_redirects=True,
+            async with httpx.AsyncClient(timeout=REQUEST_TIMEOUT, follow_redirects=True, verify=ssl_context(),
                                          headers={"User-Agent": USER_AGENT}) as client:
                 fetcher = _PoliteFetcher(client)
                 for scheme in schemes:

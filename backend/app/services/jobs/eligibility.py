@@ -4,8 +4,24 @@ Only published, machine-checkable criteria (age, gender, domicile) can fail a ca
 qualifications always need the candidate to confirm against the official advertisement.
 """
 
+import re
+
 from app.models.government_job import GovernmentJob
 from app.schemas.government_job import EligibilityCheckRequest, EligibilityCheckResult, EligibilityCriteriaCheck
+
+QUALIFICATION_CRITERION = "Academic Qualification"
+
+
+def _gender_token(value: str) -> str:
+    """'Females only' -> 'female'. Exact tokens, because 'male' is a substring of 'female'."""
+    word = value.strip().lower().replace("only", "").strip()
+    return word[:-1] if word in ("males", "females") else word
+
+
+def _allowed_genders(requirement: str) -> set[str]:
+    """'Male / Female' -> {'male', 'female'}."""
+    parts = re.split(r"/|,|&|\bor\b|\band\b", requirement, flags=re.IGNORECASE)
+    return {_gender_token(part) for part in parts if part.strip()}
 
 
 def evaluate_job_eligibility(job: GovernmentJob, req: EligibilityCheckRequest) -> EligibilityCheckResult:
@@ -56,7 +72,7 @@ def evaluate_job_eligibility(job: GovernmentJob, req: EligibilityCheckRequest) -
         req_gender = job.gender.strip()
         user_gender = req.gender.strip() if req.gender else None
         if user_gender:
-            matches = req_gender.lower() in user_gender.lower() or user_gender.lower() in req_gender.lower()
+            matches = _gender_token(user_gender) in _allowed_genders(req_gender)
             if not matches:
                 overall_eligible = False
             checks.append(EligibilityCriteriaCheck(
@@ -115,7 +131,7 @@ def evaluate_job_eligibility(job: GovernmentJob, req: EligibilityCheckRequest) -
 
         if user_qual_combined:
             checks.append(EligibilityCriteriaCheck(
-                criterion="Academic Qualification",
+                criterion=QUALIFICATION_CRITERION,
                 required=job.qualification[:120] + ("..." if len(job.qualification) > 120 else ""),
                 user_value=user_qual_combined,
                 is_eligible=None,  # academic degrees require candidate verification against syllabus
@@ -123,20 +139,23 @@ def evaluate_job_eligibility(job: GovernmentJob, req: EligibilityCheckRequest) -
             ))
         else:
             checks.append(EligibilityCriteriaCheck(
-                criterion="Academic Qualification",
+                criterion=QUALIFICATION_CRITERION,
                 required=job.qualification[:120] + ("..." if len(job.qualification) > 120 else ""),
                 user_value="Not provided",
                 is_eligible=None,
                 notes="Check your degree title and accreditation against official advertisement criteria.",
             ))
 
-    # Determine overall status
+    # Determine overall status. Academic qualification always needs the candidate to confirm it against
+    # the advertisement, so it never decides the outcome. Every other published criterion must be
+    # confirmed: an unanswered one means "Information Needed", never "Likely Eligible".
+    checkable = [c for c in checks if c.criterion != QUALIFICATION_CRITERION]
     if not overall_eligible:
         overall_status = "May Not Meet Requirements"
-    elif all(c.is_eligible is True for c in checks if c.is_eligible is not None):
-        overall_status = "Likely Eligible"
-    else:
+    elif any(c.is_eligible is None for c in checkable):
         overall_status = "Information Needed"
+    else:
+        overall_status = "Likely Eligible"
 
     return EligibilityCheckResult(
         job_id=job.id,

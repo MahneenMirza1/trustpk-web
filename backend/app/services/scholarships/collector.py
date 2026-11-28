@@ -21,6 +21,7 @@ from bs4 import BeautifulSoup
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.tls import ssl_context
 from app.data.scholarships_seed import DISCOVERY_SOURCES
 from app.models.scholarship import (
     Scholarship,
@@ -239,7 +240,7 @@ class ScholarshipCollector:
         checked = changed = failures = candidates = updates = 0
         try:
             rows = self.db.scalars(select(Scholarship).where(Scholarship.is_active.is_(True))).all()
-            async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}) as client:
+            async with httpx.AsyncClient(timeout=20.0, follow_redirects=True, verify=ssl_context(), headers={"User-Agent": USER_AGENT}) as client:
                 fetcher = _PoliteFetcher(client)
                 for s in rows:
                     try:

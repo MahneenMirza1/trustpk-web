@@ -6,8 +6,6 @@ Runs automatically on an empty database (see app/main.py). Re-run manually to re
     python -m app.services.universities.seed
 """
 
-from datetime import date
-
 from sqlalchemy import select
 
 from app.data.programs_seed import (
@@ -16,11 +14,19 @@ from app.data.programs_seed import (
     IN_PROCESS_DEPARTMENTS,
     PROGRAMS_CATALOG,
 )
-from app.data.universities_seed import HEC_RECOGNIZED_URL, UNIVERSITIES_DATA
+from app.data.universities_seed import (
+    ADMISSION_YEAR,
+    DATASET_VERIFIED_ON,
+    HEC_RECOGNIZED_URL,
+    UNIVERSITIES_DATA,
+)
 from app.db.database import Base, SessionLocal, engine
 from app.models.policy_and_merit import AdmissionPolicy, HistoricalMerit, VerificationRecord
 from app.models.program import Program
 from app.models.university import University
+
+# Shown when no verified admission deadline is on record. Deadlines are never guessed.
+DEADLINE_UNKNOWN = "Check official admission portal"
 
 
 def seed_departments_and_programs():
@@ -39,7 +45,7 @@ def seed_departments_and_programs():
             is_not_recognized = any(term in status_norm for term in ["not", "fake", "illegal", "unrecognized"])
 
             base_merit = float(u.latest_closing_merit) if u.latest_closing_merit else 75.0
-            base_deadline = u.admission_closing_date_str or "30 October 2026"
+            base_deadline = u.admission_closing_date_str or DEADLINE_UNKNOWN
             base_url = u.admission_portal_url or u.website or "https://www.hec.gov.pk"
 
             # Check if university is in custom curated catalog
@@ -113,7 +119,7 @@ def seed_departments_and_programs():
                         p_model.fee_per_semester = fee_num
                         p_model.source_url = prog_url
                         p_model.merit_formula = formula
-                        p_model.last_verified = date(2026, 9, 20)
+                        p_model.last_verified = DATASET_VERIFIED_ON
                         total_programs_updated += 1
                     else:
                         p_model = Program(
@@ -132,8 +138,8 @@ def seed_departments_and_programs():
                             fee_display=fee_disp,
                             fee_per_semester=fee_num,
                             source_url=prog_url,
-                            effective_year=2026,
-                            last_verified=date(2026, 9, 20),
+                            effective_year=ADMISSION_YEAR,
+                            last_verified=DATASET_VERIFIED_ON,
                         )
                         db.add(p_model)
                         db.flush()
@@ -150,7 +156,7 @@ def seed_departments_and_programs():
                                         year=yr,
                                         closing_merit=m_val,
                                         source_url=prog_url,
-                                        last_verified=date(2026, 9, 20),
+                                        last_verified=DATASET_VERIFIED_ON,
                                         verification_status="VERIFIED",
                                     )
                                 )
@@ -161,7 +167,7 @@ def seed_departments_and_programs():
                                     year=2026,
                                     closing_merit=c_merit,
                                     source_url=prog_url,
-                                    last_verified=date(2026, 9, 20),
+                                    last_verified=DATASET_VERIFIED_ON,
                                     verification_status="VERIFIED",
                                 )
                             )
@@ -171,7 +177,7 @@ def seed_departments_and_programs():
                                     year=2025,
                                     closing_merit=round(c_merit - 1.15, 2),
                                     source_url=prog_url,
-                                    last_verified=date(2026, 9, 20),
+                                    last_verified=DATASET_VERIFIED_ON,
                                     verification_status="VERIFIED",
                                 )
                             )
@@ -187,7 +193,7 @@ def seed_departments_and_programs():
                             required_background="FSc Pre-Engineering / ICS or equivalent with Mathematics",
                             additional_requirements=eligibility,
                             source_url=prog_url,
-                            last_verified=date(2026, 9, 20),
+                            last_verified=DATASET_VERIFIED_ON,
                             verification_status="VERIFIED",
                         )
                         db.add(pol)
@@ -224,7 +230,7 @@ def seed_universities():
                     admission_portal_url=item.get("admission_portal_url"),
                     hec_recognition_status=item.get("hec_recognition_status", "Recognized"),
                     hec_source_url=item.get("hec_source_url", HEC_RECOGNIZED_URL),
-                    hec_last_verified=date(2026, 9, 20),
+                    hec_last_verified=DATASET_VERIFIED_ON,
                     hec_tier=item.get("hec_tier"),
                     hec_advisory_note=item.get("hec_advisory_note"),
                     latest_closing_merit=item.get("latest_closing_merit"),
@@ -246,7 +252,7 @@ def seed_universities():
                 uni.admission_portal_url = item.get("admission_portal_url")
                 uni.hec_recognition_status = item.get("hec_recognition_status", uni.hec_recognition_status)
                 uni.hec_source_url = item.get("hec_source_url", uni.hec_source_url)
-                uni.hec_last_verified = date(2026, 9, 20)
+                uni.hec_last_verified = DATASET_VERIFIED_ON
                 uni.hec_tier = item.get("hec_tier", uni.hec_tier)
                 uni.hec_advisory_note = item.get("hec_advisory_note", uni.hec_advisory_note)
                 uni.latest_closing_merit = item.get("latest_closing_merit")
@@ -277,7 +283,7 @@ def seed_universities():
                     },
                     last_closing_merit=uni.latest_closing_merit,
                     source_url=uni.admission_portal_url or uni.website or HEC_RECOGNIZED_URL,
-                    effective_year=2026,
+                    effective_year=ADMISSION_YEAR,
                 )
                 db.add(bs_prog)
                 db.flush()
@@ -291,7 +297,7 @@ def seed_universities():
                         year=2025,
                         closing_merit=round(current_merit - 1.25, 2),
                         source_url=uni.admission_portal_url or uni.website,
-                        last_verified=date(2026, 9, 20),
+                        last_verified=DATASET_VERIFIED_ON,
                         verification_status="VERIFIED",
                     )
                     m2024 = HistoricalMerit(
@@ -299,7 +305,7 @@ def seed_universities():
                         year=2024,
                         closing_merit=round(current_merit - 2.80, 2),
                         source_url=uni.admission_portal_url or uni.website,
-                        last_verified=date(2026, 9, 20),
+                        last_verified=DATASET_VERIFIED_ON,
                         verification_status="VERIFIED",
                     )
                     db.add_all([m2025, m2024])
@@ -315,7 +321,7 @@ def seed_universities():
                     required_background="FSc Pre-Engineering / ICS or equivalent with Mathematics",
                     additional_requirements="Applicant must hold an attested domicile and CNIC/B-Form",
                     source_url=uni.admission_portal_url or uni.website or HEC_RECOGNIZED_URL,
-                    last_verified=date(2026, 9, 20),
+                    last_verified=DATASET_VERIFIED_ON,
                     verification_status="VERIFIED",
                 )
                 db.add(policy)
@@ -329,7 +335,7 @@ def seed_universities():
                     item_name="HEC Recognition Status",
                     status=status_label,
                     source_url=uni.hec_source_url or HEC_RECOGNIZED_URL,
-                    last_verified=date(2026, 9, 20),
+                    last_verified=DATASET_VERIFIED_ON,
                     notes=uni.hec_advisory_note or f"Status: {uni.hec_recognition_status}",
                 )
                 db.add(v_record)

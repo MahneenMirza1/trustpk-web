@@ -3,6 +3,9 @@
 from app.models.university import University
 from app.schemas.university import UniversityCardResponse
 
+# Shown when a university has no HEC verification date on record.
+NOT_VERIFIED = "Not verified yet"
+
 
 def build_card(u: University) -> UniversityCardResponse:
     programs = u.programs
@@ -28,7 +31,7 @@ def build_card(u: University) -> UniversityCardResponse:
     elif u.admission_portal_url or u.website:
         policy_status = "Portal Linked"
 
-    last_verified_str = "20 September 2026"
+    last_verified_str = NOT_VERIFIED
     if u.hec_last_verified:
         last_verified_str = u.hec_last_verified.strftime("%d %B %Y")
 

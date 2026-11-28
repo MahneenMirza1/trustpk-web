@@ -6,6 +6,15 @@ from datetime import date, datetime
 import re
 from urllib.parse import urlparse
 
+import httpx
+
+from app.core.tls import ssl_context
+
+
+def official_portal_client(timeout: float = 25.0) -> httpx.AsyncClient:
+    """HTTP client for official recruitment portals, with full TLS certificate verification."""
+    return httpx.AsyncClient(timeout=timeout, verify=ssl_context(), follow_redirects=True)
+
 
 @dataclass
 class ScrapedJob:
