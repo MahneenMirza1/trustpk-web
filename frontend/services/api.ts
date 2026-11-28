@@ -39,7 +39,7 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function apiPost<T>(path: string, body?: any, init?: RequestInit): Promise<T> {
+export async function apiPost<T>(path: string, body?: unknown, init?: RequestInit): Promise<T> {
   const url = `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 
   const response = await fetch(url, {

@@ -86,7 +86,21 @@ export type JobsListResponse = {
   page: number;
   page_size: number;
   total_pages: number;
-  active_filters: Record<string, any>;
+  /** The filters as the backend received them. */
+  active_filters: Record<string, string | boolean | null>;
+};
+
+/** Outcome of syncing one official source (as reported by the backend sync service). */
+export type SourceSyncResult = Record<string, unknown> & { source_code?: string; status?: string };
+
+export type JobsSyncResponse = {
+  message: string;
+  /** Sources skipped because they were checked within the public cooldown. */
+  skipped: string[];
+  /** Set when one source was requested. */
+  result?: SourceSyncResult | null;
+  /** Set when all sources were synced. */
+  results?: SourceSyncResult[];
 };
 
 export type OfficialSourceSummary = {

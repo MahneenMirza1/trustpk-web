@@ -59,7 +59,7 @@ export type ProgramData = {
   name: string;
   degree_level: string;
   department: string;
-  merit_formula?: MeritFormulaData | Record<string, any> | null;
+  merit_formula?: MeritFormulaData | Record<string, unknown> | null;
   last_closing_merit?: number | null;
   closing_merit_display?: string | null;
   admission_deadline?: string | null;

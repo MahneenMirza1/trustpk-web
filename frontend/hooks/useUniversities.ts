@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { readQueryParam } from "@/lib/urlQuery";
 import { getFiltersMeta, getUniversities } from "@/services/universitiesApi";
-import type { UniversityCard, UniversityFilterState } from "@/types/university";
+import type { UniversityCard } from "@/types/university";
 
 export function useUniversities() {
   const [universities, setUniversities] = useState<UniversityCard[]>([]);

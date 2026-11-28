@@ -86,7 +86,7 @@ export function useJobs(initialProvince: string = "All Pakistan", initialCategor
       setJobs(res.items);
       setTotal(res.total);
       setTotalPages(res.total_pages);
-    } catch (err: any) {
+    } catch (err) {
       if (id !== requestSeq.current) return;
       console.error("Error loading government jobs:", err);
       setError("Unable to connect to verified government job services. Please try again.");
