@@ -8,7 +8,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.api.routes import jobs as jobs_routes
+from app.services.jobs import catalog as jobs_catalog
 from app.db.database import Base, get_db
 from app.main import app
 from app.models.government_job import GovernmentJob, JobSyncLog
@@ -56,7 +56,7 @@ def test_admin_token_bypasses_cooldown(jobs_client):
 
 def test_sync_allowed_again_after_cooldown(jobs_client):
     client, session, calls = jobs_client
-    old = datetime.now(timezone.utc) - jobs_routes.SYNC_COOLDOWN - timedelta(minutes=1)
+    old = datetime.now(timezone.utc) - jobs_catalog.SYNC_COOLDOWN - timedelta(minutes=1)
     session.add(JobSyncLog(source_code="FPSC", source_name="FPSC", status="success", started_at=old, completed_at=old))
     session.commit()
     client.post("/api/jobs/sync?source=FPSC")

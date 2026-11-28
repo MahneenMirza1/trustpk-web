@@ -12,7 +12,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useState } from "react";
 import { Button } from "@/components/common/Button";
 import {
   AskUniversityAI,
@@ -24,210 +24,28 @@ import {
   UniversityHeaderCompact,
   VerificationSummary,
 } from "@/components/universities";
-import { getUniversityDetail } from "@/services/universitiesApi";
-import type {
-  DepartmentPrograms,
-  ProgramData,
-  UniversityDetail,
-} from "@/types/university";
+import { useUniversityDetail } from "@/hooks/useUniversityDetail";
+import type { ProgramData } from "@/types/university";
 
 type PageProps = {
   params: Promise<{ id: string }>;
 };
 
-const STOP_WORDS = new Set([
-  "department",
-  "departments",
-  "dept",
-  "school",
-  "schools",
-  "faculty",
-  "faculties",
-  "program",
-  "programs",
-  "degree",
-  "degrees",
-  "of",
-  "and",
-  "in",
-  "the",
-  "for",
-  "at",
-]);
-
-function matchesProgramSearch(prog: ProgramData, rawQuery: string): boolean {
-  const normQuery = rawQuery.trim().toLowerCase();
-  if (!normQuery) return true;
-
-  const pName = (prog.name || "").toLowerCase();
-  const pDept = (prog.department || "General Faculty").toLowerCase();
-  const pDegree = (prog.degree_level || "").toLowerCase();
-  const pTest = (prog.admission_test || "").toLowerCase();
-  const pAccred = (prog.accreditation_body || "").toLowerCase();
-  const pCombined = `${pName} ${pDept} ${pDegree} ${pTest} ${pAccred}`;
-
-  // 1. Direct substring match
-  if (pCombined.includes(normQuery)) {
-    return true;
-  }
-
-  // 2. Tokenized search: remove filler words (e.g. "department", "of", "school") if specific keywords exist
-  const rawTokens = normQuery.split(/\s+/).filter(Boolean);
-  const meaningfulTokens = rawTokens.filter((t) => !STOP_WORDS.has(t));
-  const tokensToMatch = meaningfulTokens.length > 0 ? meaningfulTokens : rawTokens;
-
-  // Every token must match somewhere in the combined program/department text
-  return tokensToMatch.every((token) => pCombined.includes(token));
-}
-
 export default function UniversityDetailPage({ params }: PageProps) {
-  const resolvedParams = use(params);
-  const universityId = resolvedParams.id;
+  const { id } = use(params);
+  const {
+    university, loading, error, reload,
+    search, setSearch, department, setDepartment, degree, setDegree, resetFilters,
+    departments, filteredDepartments, matchingProgramCount,
+    selectedProgram, setSelectedProgram,
+  } = useUniversityDetail(id);
 
-  const [university, setUniversity] = useState<UniversityDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  // Search & filter states
-  const [search, setSearch] = useState("");
-  const [selectedDepartment, setSelectedDepartment] = useState("All");
-  const [selectedDegree, setSelectedDegree] = useState("All");
-
-  // Selected program for detailed view
-  const [selectedProgram, setSelectedProgram] = useState<ProgramData | null>(
-    null
-  );
-
-  // Toggle for secondary campus facilities & AI section
+  // Campus facilities, HEC profile and the AI assistant are collapsed by default.
   const [showCampusInfo, setShowCampusInfo] = useState(false);
 
-  const loadDetail = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-      const data = await getUniversityDetail(universityId);
-      setUniversity(data);
-
-      // Default select the first program if available
-      if (data.programs && data.programs.length > 0) {
-        setSelectedProgram(data.programs[0]);
-      }
-    } catch (err) {
-      console.error("Failed to load university:", err);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load university details."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [universityId]);
-
-  useEffect(() => {
-    loadDetail();
-  }, [loadDetail]);
-
-  // Extract all distinct departments from university data
-  const allDepartmentsList = useMemo(() => {
-    if (!university) return [];
-    if (university.departments && university.departments.length > 0) {
-      return university.departments.map((d) => d.department);
-    }
-    const depts = new Set<string>();
-    university.programs.forEach((p) => {
-      depts.add(p.department || "General Faculty");
-    });
-    return Array.from(depts).sort();
-  }, [university]);
-
-  // Group programs by department and apply live search & filter
-  const filteredDepartments: DepartmentPrograms[] = useMemo(() => {
-    if (!university) return [];
-
-    const normSearch = search.trim().toLowerCase();
-    const normDept = selectedDepartment.trim().toLowerCase();
-    const normDegree = selectedDegree.trim().toLowerCase();
-
-    // Map of dept_name -> list of programs
-    const deptMap = new Map<string, ProgramData[]>();
-
-    university.programs.forEach((prog) => {
-      const pName = (prog.name || "").toLowerCase();
-      const pDept = (prog.department || "General Faculty").toLowerCase();
-      const pDegree = (prog.degree_level || "").toLowerCase();
-
-      // Degree filter
-      if (normDegree !== "all" && !pDegree.includes(normDegree) && !pName.includes(normDegree)) {
-        return;
-      }
-
-      // Department filter
-      if (normDept !== "all" && pDept !== normDept) {
-        return;
-      }
-
-      // Keyword search (searches program name, department, test, or accreditation)
-      if (normSearch && !matchesProgramSearch(prog, normSearch)) {
-        return;
-      }
-
-      const deptName = prog.department || "General Faculty";
-      if (!deptMap.has(deptName)) {
-        deptMap.set(deptName, []);
-      }
-      deptMap.get(deptName)!.push(prog);
-    });
-
-    const result: DepartmentPrograms[] = [];
-    deptMap.forEach((programs, deptName) => {
-      result.push({
-        department: deptName,
-        programs_count: programs.length,
-        programs,
-      });
-    });
-
-    return result.sort((a, b) => a.department.localeCompare(b.department));
-  }, [university, search, selectedDepartment, selectedDegree]);
-
-  // Total count of matching programs
-  const totalMatchingPrograms = useMemo(() => {
-    return filteredDepartments.reduce(
-      (acc, dept) => acc + dept.programs.length,
-      0
-    );
-  }, [filteredDepartments]);
-
-  // Auto-select first matching program if selectedProgram is filtered out
-  useEffect(() => {
-    if (filteredDepartments.length > 0) {
-      const allFilteredProgs = filteredDepartments.flatMap((d) => d.programs);
-      const isCurrentSelectedStillVisible =
-        selectedProgram &&
-        allFilteredProgs.some((p) => p.id === selectedProgram.id);
-
-      if (!isCurrentSelectedStillVisible && allFilteredProgs.length > 0) {
-        setSelectedProgram(allFilteredProgs[0]);
-      }
-    } else {
-      setSelectedProgram(null);
-    }
-  }, [filteredDepartments, selectedProgram]);
-
-  function handleSelectProgram(prog: ProgramData) {
-    setSelectedProgram(prog);
-    // Smooth scroll to program detail view
-    const el = document.getElementById(`program-detail-${prog.id}`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
-
-  function handleResetFilters() {
-    setSearch("");
-    setSelectedDepartment("All");
-    setSelectedDegree("All");
+  function handleSelectProgram(program: ProgramData) {
+    setSelectedProgram(program);
+    document.getElementById(`program-detail-${program.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   if (loading) {
@@ -262,7 +80,7 @@ export default function UniversityDetailPage({ params }: PageProps) {
               <ArrowLeft className="h-4 w-4" />
               Back to Universities
             </Button>
-            <Button onClick={loadDetail} variant="primary" size="sm">
+            <Button onClick={reload} variant="primary" size="sm">
               <RefreshCw className="h-4 w-4" />
               Try Again
             </Button>
@@ -311,14 +129,14 @@ export default function UniversityDetailPage({ params }: PageProps) {
           <DepartmentProgramSearch
             search={search}
             onSearchChange={setSearch}
-            selectedDepartment={selectedDepartment}
-            onDepartmentChange={setSelectedDepartment}
-            departments={allDepartmentsList}
-            selectedDegree={selectedDegree}
-            onDegreeChange={setSelectedDegree}
-            totalProgramsCount={totalMatchingPrograms}
+            selectedDepartment={department}
+            onDepartmentChange={setDepartment}
+            departments={departments}
+            selectedDegree={degree}
+            onDegreeChange={setDegree}
+            totalProgramsCount={matchingProgramCount}
             totalDepartmentsCount={filteredDepartments.length}
-            onClear={handleResetFilters}
+            onClear={resetFilters}
           />
         </div>
 
@@ -360,7 +178,7 @@ export default function UniversityDetailPage({ params }: PageProps) {
             selectedProgram={selectedProgram}
             onSelectProgram={handleSelectProgram}
             searchQuery={search}
-            onResetSearch={handleResetFilters}
+            onResetSearch={resetFilters}
           />
         </div>
 

@@ -3,21 +3,6 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict
 
 
-class MeritFormulaComponent(BaseModel):
-    key: str
-    label: str
-    weight: float
-
-    model_config = ConfigDict(from_attributes=True)
-
-
-class MeritFormulaData(BaseModel):
-    notes: str | None = None
-    components: list[MeritFormulaComponent] = []
-
-    model_config = ConfigDict(from_attributes=True)
-
-
 class HistoricalMeritResponse(BaseModel):
     id: int
     year: int

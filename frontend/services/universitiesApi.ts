@@ -2,7 +2,6 @@ import { apiGet, apiPost } from "./api";
 import type {
   AskAIResponse,
   MeritCalculationResult,
-  ProgramData,
   UniversityCard,
   UniversityDetail,
   UniversityFilterState,
@@ -70,32 +69,6 @@ export async function calculateMerit(
       scores,
     }
   );
-}
-
-/**
- * Fetch programs for a university with optional department/program search.
- */
-export async function getUniversityPrograms(
-  universityId: number | string,
-  params?: { search?: string; department?: string; degree?: string }
-): Promise<ProgramData[]> {
-  const queryParams = new URLSearchParams();
-  if (params?.search) queryParams.append("search", params.search);
-  if (params?.department) queryParams.append("department", params.department);
-  if (params?.degree) queryParams.append("degree", params.degree);
-
-  const query = queryParams.toString() ? `?${queryParams.toString()}` : "";
-  return await apiGet<ProgramData[]>(`/api/universities/${universityId}/programs${query}`);
-}
-
-/**
- * Fetch specific program details for a university.
- */
-export async function getUniversityProgram(
-  universityId: number | string,
-  programId: number | string
-): Promise<ProgramData> {
-  return await apiGet<ProgramData>(`/api/universities/${universityId}/programs/${programId}`);
 }
 
 /**

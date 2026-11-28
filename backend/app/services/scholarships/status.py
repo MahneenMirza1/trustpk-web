@@ -9,8 +9,6 @@
 from dataclasses import dataclass
 from datetime import date
 
-from app.services.schemes.status import deadline_info  # noqa: F401  (same countdown semantics)
-
 
 @dataclass
 class StatusChange:

@@ -67,16 +67,13 @@ class PPSCJobScraper(BaseJobScraper):
                     return jobs
 
                 rows = table.find_all("tr")
-                # Expected columns: SR NO, AD NO, CASE NO, POST NAME, FEE (Rs), DEPARTMENT, AD DATE, CLOSING DATE
-                header_cols = [c.get_text(strip=True).upper() for c in rows[0].find_all(["th", "td"])]
-
+                # Columns: SR NO, AD NO, CASE NO, POST NAME, FEE (Rs), DEPARTMENT, AD DATE, CLOSING DATE
                 for row in rows[1:]:
                     cells = [c.get_text(strip=True) for c in row.find_all(["td", "th"])]
                     if len(cells) < 6:
                         continue
 
                     # Safe column extraction
-                    sr_no = cells[0] if len(cells) > 0 else ""
                     ad_no = cells[1] if len(cells) > 1 else ""
                     case_no = cells[2] if len(cells) > 2 else ""
                     post_name = cells[3] if len(cells) > 3 else ""

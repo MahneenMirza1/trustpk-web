@@ -9,7 +9,7 @@ A link is official when it is HTTPS and either:
 
 from urllib.parse import urlparse
 
-from app.services.schemes.url_validation import BLOCKED_DOMAINS, find_suspicious_content  # noqa: F401 (re-export)
+from app.services.schemes.url_validation import BLOCKED_DOMAINS
 
 OFFICIAL_SUFFIXES = (
     ".gov.pk", ".gop.pk", ".gos.pk", ".gob.pk", ".gkp.pk", ".edu.pk",
@@ -39,9 +39,6 @@ PROVIDER_DOMAINS = {
     "studyinkorea.go.kr",
     "studyinjapan.go.jp",
 }
-
-LINK_STATUS_OK = "official"
-
 
 def _host(url: str) -> str:
     try:

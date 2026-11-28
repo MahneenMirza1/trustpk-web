@@ -30,16 +30,17 @@ trustpk-web/
 │   │   ├── main.py              # app factory: CORS, routers, startup (tables, seeds, schedulers)
 │   │   ├── api/
 │   │   │   ├── deps.py          # auth dependencies: require_user, require_admin, CSRF check
-│   │   │   └── routes/          # thin HTTP layer: one router per module
+│   │   │   └── routes/          # thin HTTP layer: <module>.py (public) and admin_<module>.py (admin)
 │   │   ├── core/                # settings (config.py), TLS context + bundled CA intermediates
 │   │   ├── db/database.py       # engine, session, declarative Base
 │   │   ├── models/              # SQLAlchemy ORM tables
 │   │   ├── schemas/             # Pydantic request/response models
 │   │   ├── services/            # business logic, one package per module
-│   │   │   ├── jobs/            # scrapers/, sync_service, eligibility
-│   │   │   ├── schemes/         # eligibility, status rules, URL validation, verifier, seed
-│   │   │   ├── scholarships/    # eligibility, embeddings, matching, collector, seed
-│   │   │   ├── universities/    # search, cards, merit, assistant (Q&A), seed
+│   │   │   ├── common.py        # shared helpers: slugify, pagination, change logs, single manual run
+│   │   │   ├── jobs/            # catalog (search, sources, sync), scrapers/, sync_service, eligibility
+│   │   │   ├── schemes/         # catalog, admin, eligibility, status rules, URL validation, monitor, seed
+│   │   │   ├── scholarships/    # catalog, admin, eligibility, embeddings, matching, collector, seed
+│   │   │   ├── universities/    # catalog, search, cards, merit, assistant (Q&A), seed
 │   │   │   ├── auth/            # passwords, sessions, OTP email, rate limits, flows, admin CLI
 │   │   │   └── scheduler.py     # background loops for all modules
 │   │   └── data/                # static reference and seed datasets (no logic)
@@ -51,8 +52,7 @@ trustpk-web/
 │   │   ├── layout/              # Navbar, Footer
 │   │   ├── home/ jobs/ schemes/ scholarships/ universities/   # feature components
 │   │   ├── auth/                # AuthProvider, RequireAuth, login/signup/OTP forms, account panels
-│   │   ├── splash/              # splash screen
-│   │   └── chatbot/             # UI scaffolding for the planned AI assistant (not wired yet)
+│   │   └── splash/              # splash screen
 │   ├── hooks/                   # data-fetching and browser-storage hooks
 │   ├── services/                # typed API clients (api.ts = fetch wrapper)
 │   ├── types/                   # TypeScript types per module
@@ -66,9 +66,12 @@ trustpk-web/
 
 ## Conventions
 
-- **Layering (backend):** `routes` parse requests and shape responses, `services` hold the logic, and
-  `models`/`schemas` define the data. Routes never import from other routes; shared dependencies live in
-  `api/deps.py`.
+- **Layering (backend):** `routes` only declare endpoints (parameters, response model, auth) and call one
+  service function each. All queries and rules live in `services/<module>/`: `catalog.py` for the public
+  read side, `admin.py` for admin operations, plus the module's domain logic. `models`/`schemas` define the
+  data. Routes never import from other routes; shared dependencies live in `api/deps.py`.
+- **Admin routers** are separate files (`admin_<module>.py`) and require an administrator for every
+  endpoint (router-level `require_admin`).
 - **One name per module everywhere:** `jobs`, `schemes`, `scholarships` and `universities` are used for the
   route, the router, the service package and the frontend component folder.
 - **Data vs. logic:** seed datasets live in `app/data/`; the code that loads them lives in
@@ -92,5 +95,4 @@ schema, endpoints, security controls and settings.
 
 ## Planned (not implemented yet)
 
-Website/phishing verification, fake-news verification, an LLM-based assistant (`/ai`;
-`components/chatbot/` holds the UI scaffolding), and notifications.
+Website/phishing verification, fake-news verification, an LLM-based assistant (`/ai`), and notifications.

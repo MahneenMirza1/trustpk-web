@@ -13,11 +13,9 @@ from app.db.database import Base
 
 ROLE_USER = "user"
 ROLE_ADMIN = "admin"
-ROLES = (ROLE_USER, ROLE_ADMIN)
 
 OTP_VERIFY_EMAIL = "verify_email"
 OTP_RESET_PASSWORD = "reset_password"
-OTP_PURPOSES = (OTP_VERIFY_EMAIL, OTP_RESET_PASSWORD)
 
 
 class User(Base):

@@ -5,7 +5,17 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select, text
 
-from app.api.routes import admin_users, auth, health, jobs, scholarships, schemes, universities
+from app.api.routes import (
+    admin_scholarships,
+    admin_schemes,
+    admin_users,
+    auth,
+    health,
+    jobs,
+    scholarships,
+    schemes,
+    universities,
+)
 from app.core.config import get_settings
 from app.db.database import Base, SessionLocal, engine
 from app.models.university import University
@@ -104,15 +114,8 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-app.include_router(health.router)
-app.include_router(auth.router)
-app.include_router(admin_users.router)
-app.include_router(universities.router)
-app.include_router(jobs.router)
-app.include_router(schemes.router)
-app.include_router(schemes.admin_router)
-app.include_router(scholarships.router)
-app.include_router(scholarships.admin_router)
+for module in (health, auth, universities, jobs, schemes, scholarships, admin_users, admin_schemes, admin_scholarships):
+    app.include_router(module.router)
 
 
 @app.get("/")

@@ -56,27 +56,8 @@ class ScrapedJob:
     metadata: dict = field(default_factory=dict)
 
 
-# Standard categories specified by TrustPK Government Jobs module
-VALID_CATEGORIES = [
-    "Administration",
-    "Education",
-    "Healthcare",
-    "Police",
-    "Armed Forces",
-    "Engineering",
-    "IT / Computer Science",
-    "Finance / Accounting",
-    "Law",
-    "Agriculture",
-    "Management",
-    "Clerical",
-    "Technical",
-    "Research",
-    "Other Government Jobs",
-]
-
-# Standard provinces specified by TrustPK
-VALID_PROVINCES = [
+# Provinces / quotas, in the order shown in the UI
+PROVINCES = [
     "All Pakistan",
     "Punjab",
     "Sindh",

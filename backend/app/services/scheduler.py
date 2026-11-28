@@ -1,4 +1,4 @@
-"""Background scheduler for periodic government jobs synchronization."""
+"""Background loops: jobs sync (every few hours), weekly scheme verification and weekly scholarship collection."""
 
 import asyncio
 from datetime import datetime, timezone
@@ -19,7 +19,6 @@ COMPLETED_RUN_STATUSES = ("success", "partial")
 
 async def _run_periodic_sync():
     """Background loop that periodically refreshes government jobs from official sources."""
-    global _is_running
     settings = get_settings()
     interval_seconds = max(1800, settings.job_update_interval_hours * 3600)  # at least 30 mins
 
@@ -74,7 +73,7 @@ def start_scheduler():
 
 def stop_scheduler():
     """Stop the background sync scheduler gracefully."""
-    global _scheduler_task, _is_running
+    global _is_running
     _is_running = False
     if _scheduler_task and not _scheduler_task.done():
         _scheduler_task.cancel()
