@@ -4,14 +4,13 @@ import asyncio
 import logging
 import math
 import re
-import secrets
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
+from app.api.deps import require_admin
 from app.data.pk_locations import REGIONS, district_for_city, get_locations
 from app.db.database import SessionLocal, get_db
 from app.models.government_scheme import GovernmentScheme, SchemeChangeLog, SchemeReviewItem, SchemeSyncLog
@@ -225,15 +224,6 @@ def check_scheme_eligibility(id_or_slug: str, profile: SchemeProfile, db: Sessio
 
 
 # ------------------------------------------------------------------ admin
-def require_admin(x_admin_token: str | None = Header(None)) -> str:
-    expected = get_settings().admin_api_token
-    if not expected:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Admin API disabled. Set ADMIN_API_TOKEN on the backend.")
-    if not x_admin_token or not secrets.compare_digest(x_admin_token, expected):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid admin token.")
-    return "admin"
-
-
 def _validate_links(data: dict) -> None:
     for key in ("official_url", "apply_url"):
         url = data.get(key)

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.routes.schemes import require_admin
+from app.api.deps import require_admin
 from app.db.database import SessionLocal, get_db
 from app.models.scholarship import (
     FUNDING_TYPES,

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { readQueryParam } from "@/lib/urlQuery";
-import { getFiltersMeta, getUniversities } from "@/services/universityApi";
+import { getFiltersMeta, getUniversities } from "@/services/universitiesApi";
 import type { UniversityCard, UniversityFilterState } from "@/types/university";
 
 export function useUniversities() {

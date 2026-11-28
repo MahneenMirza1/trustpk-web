@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getJobs } from "@/services/jobsApi";
 import { getSchemes } from "@/services/schemesApi";
 import { getScholarshipStats } from "@/services/scholarshipsApi";
-import { getUniversities } from "@/services/universityApi";
+import { getUniversities } from "@/services/universitiesApi";
 import type { GovernmentJobListItem } from "@/types/job";
 import type { SchemeListItem } from "@/types/scheme";
 import type { ScholarshipDashboardStats } from "@/types/scholarship";

@@ -115,3 +115,16 @@ def test_programme_end_date_expires_programme():
 
 def test_no_dates_no_change():
     assert compute_statuses("Verification Pending", "Unknown", None, None, None, TODAY).changed_fields == {}
+
+
+def test_degree_match_alone_is_not_eligible():
+    """With no other checkable criteria, a degree-level match must not be reported as 'Eligible'."""
+    r = evaluate(["masters", "phd"], {}, {"desired_degree": "phd", "field_of_study": "Zoology"})
+    assert r.overall == "Potentially Eligible"
+    assert _results(r)["Full eligibility criteria"] == "manual"
+
+
+def test_placeholder_criterion_not_added_when_real_rules_exist():
+    r = evaluate(["masters"], {"min_cgpa": 3.0}, {"desired_degree": "masters", "cgpa": 3.5})
+    assert "Full eligibility criteria" not in _results(r)
+    assert r.overall == "Eligible"

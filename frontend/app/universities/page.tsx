@@ -11,7 +11,7 @@ import { Button } from "@/components/common/Button";
 import {
   UniversityCard,
   UniversitySearch,
-} from "@/components/university";
+} from "@/components/universities";
 import { useUniversities } from "@/hooks/useUniversities";
 
 export default function UniversitiesPage() {

@@ -17,7 +17,7 @@ TrustPK is a unified web platform for Pakistani citizens. It will bring together
 - User authentication and profiles
 - Admin management
 
-Day 1 establishes the full-stack foundation only. Business modules will be added incrementally.
+Implemented so far: universities, government jobs, government schemes and scholarships. The other items above are planned.
 
 ## Technology Stack
 
@@ -32,14 +32,26 @@ Day 1 establishes the full-stack foundation only. Business modules will be added
 ## Project Structure
 
 ```text
-trust_pk_3/
-├── frontend/          # Next.js App Router application
-├── backend/           # FastAPI application
-├── database/init/     # PostgreSQL init scripts (pgvector)
+trustpk-web/
+├── backend/           # FastAPI: app/{api,core,db,models,schemas,services,data}, tests/
+├── frontend/          # Next.js App Router: app/, components/, hooks/, services/, types/, lib/
+├── database/
+│   ├── init/          # PostgreSQL init scripts (enables pgvector)
+│   └── legacy/        # old SQL and reference data, not run automatically
 ├── docs/              # Architecture documentation
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
+```
+
+See [docs/architecture.md](docs/architecture.md) for the full layout and conventions.
+
+**Universities data.** On a new database the backend loads the university dataset automatically
+(`backend/app/data/universities_seed.py`, `programs_seed.py`). To re-apply it to an existing database
+(existing records are updated, never deleted):
+
+```bash
+docker compose exec backend python -m app.services.universities.seed
 ```
 
 ## Running the Project
@@ -202,4 +214,4 @@ docker run --rm -v "$PWD/backend:/src" -w /src trustpk-web-backend sh -c "pip in
 
 ## Architecture
 
-See [docs/architecture.md](docs/architecture.md) for the Day 1 architecture and planned future integrations.
+See [docs/architecture.md](docs/architecture.md) for the runtime, repository layout, conventions and planned modules.

@@ -1,84 +1,88 @@
 # TrustPK Architecture
 
-## Day 1 Runtime Architecture
+## Runtime
 
 ```text
-User (Browser)
-      ↓
-Next.js Frontend  (http://localhost:3000)
-      ↓
-FastAPI Backend   (http://localhost:8000)
-      ↓
-PostgreSQL + pgvector  (host port 25432 → container 5432)
+Browser
+   │  http://localhost:3000
+   ▼
+Next.js 15 frontend (App Router, React 19, Tailwind)        ── calls NEXT_PUBLIC_API_URL ──┐
+                                                                                          ▼
+                                              FastAPI backend (SQLAlchemy 2, Pydantic 2)  :8000
+                                                 ├─ background jobs: job scrapers (12h),
+                                                 │  scheme verifier (weekly), scholarship collector (weekly)
+                                                 ▼
+                                              PostgreSQL 15 + pgvector  (host :25432 → container :5432)
 ```
 
-### Layer responsibilities
-
-| Layer | Technology | Responsibility |
+| Service | Container | Notes |
 | --- | --- | --- |
-| Frontend | Next.js + TypeScript + Tailwind | Citizen-facing UI, routing, client API calls |
-| Backend | FastAPI + Pydantic + SQLAlchemy | Business APIs, validation, database access |
-| Database | PostgreSQL 15 + pgvector | Persistent relational data and vector search readiness |
+| `frontend` | `trustpk3-frontend` | Standalone Next.js build. The API URL is baked in at build time. |
+| `backend` | `trustpk3-backend` | Creates tables and loads seed data on startup. Bundles the local embedding model. |
+| `db` | `trustpk3-postgres` | Data persists in the `trustpk_pgdata` volume. |
 
-## Design principles
+## Repository layout
 
-- Modular folders so feature modules can be added without restructuring.
-- Secrets and connection strings come only from environment variables.
-- Frontend never connects directly to PostgreSQL.
-- CORS is restricted to configured frontend origins.
-- Database schema for business modules is introduced module-by-module (not on Day 1).
+```text
+trustpk-web/
+├── backend/
+│   ├── app/
+│   │   ├── main.py              # app factory: CORS, routers, startup (tables, seeds, schedulers)
+│   │   ├── api/
+│   │   │   ├── deps.py          # shared dependencies (admin-token guard)
+│   │   │   └── routes/          # thin HTTP layer: one router per module
+│   │   ├── core/config.py       # environment settings
+│   │   ├── db/database.py       # engine, session, declarative Base
+│   │   ├── models/              # SQLAlchemy ORM tables
+│   │   ├── schemas/             # Pydantic request/response models
+│   │   ├── services/            # business logic, one package per module
+│   │   │   ├── jobs/            # scrapers/, sync_service, eligibility
+│   │   │   ├── schemes/         # eligibility, status rules, URL validation, verifier, seed
+│   │   │   ├── scholarships/    # eligibility, embeddings, matching, collector, seed
+│   │   │   ├── universities/    # search, cards, merit, assistant (Q&A), seed
+│   │   │   └── scheduler.py     # background loops for all modules
+│   │   └── data/                # static reference and seed datasets (no logic)
+│   └── tests/                   # pytest; runs on in-memory SQLite
+├── frontend/
+│   ├── app/                     # routes (App Router): one folder per page
+│   ├── components/
+│   │   ├── common/              # shared UI primitives (Button, Card, Badge, ...)
+│   │   ├── layout/              # Navbar, Footer
+│   │   ├── home/ jobs/ schemes/ scholarships/ universities/   # feature components
+│   │   ├── splash/              # splash screen
+│   │   └── chatbot/             # UI scaffolding for the planned AI assistant (not wired yet)
+│   ├── hooks/                   # data-fetching and browser-storage hooks
+│   ├── services/                # typed API clients (api.ts = fetch wrapper)
+│   ├── types/                   # TypeScript types per module
+│   └── lib/                     # site config, URL-query helpers
+├── database/
+│   ├── init/                    # run by PostgreSQL on a new volume (enables pgvector)
+│   └── legacy/                  # old SQL and reference data, not run (see its README)
+├── docs/
+└── docker-compose.yml
+```
 
-## Planned frontend routes (not implemented on Day 1)
+## Conventions
 
-- `/universities`
-- `/jobs`
-- `/scholarships`
-- `/schemes`
-- `/verify`
-- `/news`
-- `/chat`
-- `/dashboard`
-- `/profile`
-- `/admin`
+- **Layering (backend):** `routes` parse requests and shape responses, `services` hold the logic, and
+  `models`/`schemas` define the data. Routes never import from other routes; shared dependencies live in
+  `api/deps.py`.
+- **One name per module everywhere:** `jobs`, `schemes`, `scholarships` and `universities` are used for the
+  route, the router, the service package and the frontend component folder.
+- **Data vs. logic:** seed datasets live in `app/data/`; the code that loads them lives in
+  `services/<module>/seed.py`. Seeding is idempotent and runs on startup.
+- **Frontend data flow:** `app/<route>/page.tsx` → `hooks/` → `services/<module>Api.ts` → backend.
+  Pages compose components from `components/<module>/` and `components/common/`.
 
-## Planned backend modules (not implemented on Day 1)
+## Data and verification principles
 
-- Universities, admissions, and accreditation
-- Government jobs and opportunities
-- International scholarships
-- Government schemes and programs
-- Fake website / phishing detection
-- Fake news verification
-- AI chatbot assistant
-- Smart notifications
-- Authentication and user profiles
-- Admin panel
+- Facts come only from official sources. Links are checked against government or official-domain
+  allowlists, and nothing is guessed.
+- Programme status and application-window status are separate. Date rules only act on verified dates.
+- Automated checks never rewrite facts. Uncertain findings go to the admin review queue.
+- Citizen and student profiles stay in browser localStorage and are never stored on the server.
 
-## Future integrations (not implemented on Day 1)
+## Planned (not implemented yet)
 
-These services may be added later and are intentionally out of scope for Day 1:
-
-- **AI/ML services** — model inference for verification, ranking, and chat
-- **Redis** — caching, rate limiting, and background job queues
-- **Firebase** — authentication and optional realtime features
-- **External APIs** — government and scholarship data providers
-- **WhatsApp API** — citizen messaging channel
-- **Notification service** — email/push/SMS delivery
-
-## Data flow (Day 1 verified path)
-
-1. Browser loads the Next.js homepage.
-2. Homepage calls `GET /api/health` via `NEXT_PUBLIC_API_URL`.
-3. FastAPI responds with service health.
-4. `GET /api/health/db` verifies SQLAlchemy connectivity to PostgreSQL.
-5. PostgreSQL runs with the `vector` extension enabled for later embeddings work.
-
-## Docker services
-
-| Service | Container | Purpose |
-| --- | --- | --- |
-| `frontend` | `trustpk3-frontend` | Next.js app |
-| `backend` | `trustpk3-backend` | FastAPI app |
-| `db` | `trustpk3-postgres` | PostgreSQL + pgvector |
-
-Named volume `trustpk_pgdata` persists database data across container restarts.
+Authentication and user profiles, website/phishing verification, fake-news verification, an LLM-based
+assistant (`/ai`; `components/chatbot/` holds the UI scaffolding), and notifications.

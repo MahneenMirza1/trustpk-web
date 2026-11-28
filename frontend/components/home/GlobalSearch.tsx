@@ -6,7 +6,7 @@ import { ArrowRight, Loader2, Search, X } from "lucide-react";
 import { getJobs } from "@/services/jobsApi";
 import { getSchemes } from "@/services/schemesApi";
 import { getScholarships } from "@/services/scholarshipsApi";
-import { getUniversities } from "@/services/universityApi";
+import { getUniversities } from "@/services/universitiesApi";
 
 type Scope = "all" | "scholarships" | "jobs" | "schemes" | "universities";
 

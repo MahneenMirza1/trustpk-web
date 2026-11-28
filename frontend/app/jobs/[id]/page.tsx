@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/common/Button";
-import { JobDetails } from "@/components/government-jobs";
+import { JobDetails } from "@/components/jobs";
 import { getJobDetail } from "@/services/jobsApi";
 import type { GovernmentJobDetail } from "@/types/job";
 

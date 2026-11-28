@@ -220,4 +220,11 @@ def evaluate(degree_levels: list[str], rules: dict | None, profile: dict,
     for text in rules.get("manual") or []:
         add("Confirm with provider", text, "—", "manual", "Checked by the provider during selection.")
 
+    # A degree-level match alone is not enough to call someone "Eligible": every provider has further
+    # criteria (grades, language, documents...). When TrustPK holds no other checkable criterion for
+    # this scholarship, say so explicitly so the result is "Potentially Eligible", not "Eligible".
+    if all(i.criterion == "Degree level" for i in items):
+        add("Full eligibility criteria", "Published on the official scholarship page", "—", "manual",
+            "TrustPK has not recorded checkable criteria for this scholarship yet. Confirm on the official page.")
+
     return summarise(items, has_rules=True)

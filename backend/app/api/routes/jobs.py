@@ -1,18 +1,19 @@
 """FastAPI routes for TrustPK Government Jobs module."""
 
-from datetime import date, datetime, timezone
+import asyncio
+from datetime import datetime, timedelta, timezone
 import math
 from typing import Any
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import is_admin_token
 from app.db.database import get_db
 from app.models.government_job import GovernmentJob, JobSyncLog
 from app.schemas.government_job import (
     EligibilityCheckRequest,
     EligibilityCheckResult,
-    EligibilityCriteriaCheck,
     FilterOptionCount,
     JobDetail,
     JobFiltersResponse,
@@ -20,10 +21,15 @@ from app.schemas.government_job import (
     JobsListResponse,
     OfficialSourceSummary,
 )
-from app.services.job_sync_service import JobSyncService
-from app.services.scrapers import ALL_SCRAPERS
+from app.services.jobs.eligibility import evaluate_job_eligibility
+from app.services.jobs.sync_service import JobSyncService
+from app.services.jobs.scrapers import ALL_SCRAPERS, SCRAPER_MAP
 
 router = APIRouter(prefix="/api/jobs", tags=["Government Jobs"])
+
+# Public on-demand sync is throttled so anonymous callers cannot hammer the government portals.
+SYNC_COOLDOWN = timedelta(minutes=15)
+_SYNC_LOCK = asyncio.Lock()
 
 
 @router.get("", response_model=JobsListResponse)
@@ -305,20 +311,69 @@ def get_job_detail(job_id: int, db: Session = Depends(get_db)):
     return JobDetail.model_validate(job)
 
 
+def _recently_synced(db: Session, source_code: str, now: datetime) -> datetime | None:
+    """Completion time of the source's last sync if it is inside the public cooldown window."""
+    last = db.scalar(
+        select(JobSyncLog.completed_at)
+        .where(JobSyncLog.source_code == source_code, JobSyncLog.completed_at.is_not(None))
+        .order_by(JobSyncLog.id.desc())
+        .limit(1)
+    )
+    if last is None:
+        return None
+    if last.tzinfo is None:  # SQLite returns naive datetimes
+        last = last.replace(tzinfo=timezone.utc)
+    return last if now - last < SYNC_COOLDOWN else None
+
+
 @router.post("/sync")
 async def trigger_jobs_sync(
     source: str | None = Query(None, description="Specific source code to sync (or all if omitted)"),
-    background_tasks: BackgroundTasks = BackgroundTasks(),
+    x_admin_token: str | None = Header(None),
     db: Session = Depends(get_db),
 ):
-    """Trigger an on-demand synchronization with verified official government sources."""
-    service = JobSyncService(db)
+    """Refresh jobs from the official portals.
+
+    Public callers are rate-limited: a portal that was checked in the last 15 minutes is not scraped
+    again, and only one sync runs at a time. A valid X-Admin-Token skips the cooldown.
+    """
+    codes = [scraper.source_code for scraper in ALL_SCRAPERS]
     if source:
-        result = await service.sync_source(source)
-        return {"message": f"Sync completed for {source}", "result": result}
+        source = source.strip().upper()
+        if source not in SCRAPER_MAP:
+            raise HTTPException(status_code=404, detail=f"Unknown official source: {source}")
+        codes = [source]
+
+    is_admin = is_admin_token(x_admin_token)
+
+    if _SYNC_LOCK.locked():
+        raise HTTPException(status_code=409, detail="A sync is already in progress. Please try again shortly.")
+
+    async with _SYNC_LOCK:
+        now = datetime.now(timezone.utc)
+        service = JobSyncService(db)
+        results, skipped = [], []
+        for code in codes:
+            if not is_admin and _recently_synced(db, code, now):
+                skipped.append(code)
+                continue
+            results.append(await service.sync_source(code))
+        if results and not source:
+            service.refresh_deadlines_and_statuses()
+
+    minutes = int(SYNC_COOLDOWN.total_seconds() // 60)
+    if not results:
+        message = f"Already checked within the last {minutes} minutes; showing the latest verified data."
+    elif skipped:
+        message = f"Synced {len(results)} source(s); {len(skipped)} were checked within the last {minutes} minutes."
     else:
-        results = await service.sync_all_sources()
-        return {"message": "Sync completed for all sources", "results": results}
+        message = "Sync completed for " + (source or "all sources")
+    response: dict[str, Any] = {"message": message, "skipped": skipped}
+    if source:
+        response["result"] = results[0] if results else None
+    else:
+        response["results"] = results
+    return response
 
 
 @router.post("/check-eligibility", response_model=EligibilityCheckResult)
@@ -328,140 +383,4 @@ def check_job_eligibility(req: EligibilityCheckRequest, db: Session = Depends(ge
     if not job:
         raise HTTPException(status_code=404, detail="Government job not found")
 
-    checks: list[EligibilityCriteriaCheck] = []
-    overall_eligible = True
-
-    # 1. Age Check
-    if job.age_min is not None or job.age_max is not None:
-        user_age = req.age
-        req_age_text = ""
-        if job.age_min and job.age_max:
-            req_age_text = f"{job.age_min} to {job.age_max} years"
-        elif job.age_min:
-            req_age_text = f"Minimum {job.age_min} years"
-        elif job.age_max:
-            req_age_text = f"Maximum {job.age_max} years"
-
-        if user_age is not None:
-            is_age_valid = True
-            notes = "Age meets the published criteria."
-            if job.age_min and user_age < job.age_min:
-                is_age_valid = False
-                notes = f"Your age ({user_age}) is below the required minimum of {job.age_min} years."
-            elif job.age_max and user_age > job.age_max:
-                is_age_valid = False
-                notes = f"Your age ({user_age}) exceeds the required maximum of {job.age_max} years (check ad for government age relaxations)."
-
-            if not is_age_valid:
-                overall_eligible = False
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Age Limit",
-                required=req_age_text,
-                user_value=f"{user_age} years",
-                is_eligible=is_age_valid,
-                notes=notes,
-            ))
-        else:
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Age Limit",
-                required=req_age_text,
-                user_value="Not provided",
-                is_eligible=None,
-                notes="Provide your age to verify against age limits.",
-            ))
-
-    # 2. Gender Check
-    if job.gender and "male / female" not in job.gender.lower() and "any" not in job.gender.lower():
-        req_gender = job.gender.strip()
-        user_gender = req.gender.strip() if req.gender else None
-        if user_gender:
-            matches = req_gender.lower() in user_gender.lower() or user_gender.lower() in req_gender.lower()
-            if not matches:
-                overall_eligible = False
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Gender Eligibility",
-                required=req_gender,
-                user_value=user_gender,
-                is_eligible=matches,
-                notes="Eligible" if matches else f"This post is reserved for {req_gender} candidates.",
-            ))
-        else:
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Gender Eligibility",
-                required=req_gender,
-                user_value="Not provided",
-                is_eligible=None,
-                notes=f"Post specifies: {req_gender}.",
-            ))
-
-    # 3. Domicile / Province Check
-    if job.province and job.province != "All Pakistan":
-        req_prov = job.province
-        user_prov = req.province
-        if user_prov:
-            is_domicile_valid = req_prov.lower() in user_prov.lower() or user_prov.lower() in req_prov.lower() or user_prov == "All Pakistan"
-            if not is_domicile_valid:
-                overall_eligible = False
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Domicile Requirement",
-                required=f"{req_prov} domicile",
-                user_value=user_prov,
-                is_eligible=is_domicile_valid,
-                notes="Domicile matches the advertised provincial quota." if is_domicile_valid else f"Advertised exclusively for {req_prov} domicile holders.",
-            ))
-        else:
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Domicile Requirement",
-                required=f"{req_prov} domicile",
-                user_value="Not provided",
-                is_eligible=None,
-                notes="Provide your domicile province to confirm quota eligibility.",
-            ))
-    else:
-        checks.append(EligibilityCriteriaCheck(
-            criterion="Domicile Requirement",
-            required="All Pakistan / Open Merit & Provincial Quota",
-            user_value=req.province or "Not provided",
-            is_eligible=True,
-            notes="Open to candidates from all provinces across Pakistan.",
-        ))
-
-    # 4. Qualification Check
-    if job.qualification:
-        user_qual = req.qualification or ""
-        user_major = req.degree_major or ""
-        user_qual_combined = f"{user_qual} {user_major}".strip()
-
-        if user_qual_combined:
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Academic Qualification",
-                required=job.qualification[:120] + ("..." if len(job.qualification) > 120 else ""),
-                user_value=user_qual_combined,
-                is_eligible=None,  # academic degrees require candidate verification against syllabus
-                notes="Please review the detailed official syllabus/advertisement to ensure your major and degree awarding university are accepted.",
-            ))
-        else:
-            checks.append(EligibilityCriteriaCheck(
-                criterion="Academic Qualification",
-                required=job.qualification[:120] + ("..." if len(job.qualification) > 120 else ""),
-                user_value="Not provided",
-                is_eligible=None,
-                notes="Check your degree title and accreditation against official advertisement criteria.",
-            ))
-
-    # Determine overall status
-    if not overall_eligible:
-        overall_status = "May Not Meet Requirements"
-    elif all(c.is_eligible is True for c in checks if c.is_eligible is not None):
-        overall_status = "Likely Eligible"
-    else:
-        overall_status = "Information Needed"
-
-    return EligibilityCheckResult(
-        job_id=job.id,
-        job_title=job.title,
-        overall_status=overall_status,
-        criteria_checks=checks,
-        official_advertisement_url=job.official_advertisement_url,
-        official_application_url=job.official_application_url,
-    )
+    return evaluate_job_eligibility(job, req)

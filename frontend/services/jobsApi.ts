@@ -77,8 +77,10 @@ export async function checkJobEligibility(payload: {
   return apiPost<EligibilityCheckResult>("/api/jobs/check-eligibility", payload);
 }
 
-export async function triggerJobsSync(source?: string): Promise<{ message: string; result?: any; results?: any[] }> {
-  return apiPost<{ message: string; result?: any; results?: any[] }>(
+export async function triggerJobsSync(
+  source?: string
+): Promise<{ message: string; skipped: string[]; result?: any; results?: any[] }> {
+  return apiPost<{ message: string; skipped: string[]; result?: any; results?: any[] }>(
     `/api/jobs/sync${source ? `?source=${encodeURIComponent(source)}` : ""}`
   );
 }

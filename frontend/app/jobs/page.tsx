@@ -9,7 +9,7 @@ import {
   JobSearch,
   OfficialSourcesModal,
   PersonalizationModal,
-} from "@/components/government-jobs";
+} from "@/components/jobs";
 import { useJobs } from "@/hooks/useJobs";
 
 export default function JobsPage() {

@@ -5,12 +5,16 @@ from datetime import datetime, timezone
 import logging
 from app.core.config import get_settings
 from app.db.database import SessionLocal
-from app.services.job_sync_service import JobSyncService
+from app.services.jobs.sync_service import JobSyncService
 
 logger = logging.getLogger(__name__)
 
 _scheduler_task: asyncio.Task | None = None
 _is_running = False
+
+# Sync-log statuses that mean a weekly run actually finished. "failed" (including runs interrupted
+# by a restart) and "running" do not count towards the weekly schedule.
+COMPLETED_RUN_STATUSES = ("success", "partial")
 
 
 async def _run_periodic_sync():
@@ -101,7 +105,10 @@ async def _run_weekly_scheme_checks():
         try:
             db = SessionLocal()
             try:
-                last = db.scalar(select(SchemeSyncLog).where(SchemeSyncLog.trigger == "scheduled")
+                # Only finished runs count: an interrupted/failed run is retried (at most every 6h)
+                # instead of pushing the next attempt a full interval away.
+                last = db.scalar(select(SchemeSyncLog).where(SchemeSyncLog.trigger == "scheduled",
+                                                             SchemeSyncLog.status.in_(COMPLETED_RUN_STATUSES))
                                  .order_by(SchemeSyncLog.id.desc()).limit(1))
                 now = datetime.now(timezone.utc)
                 due_in = 0.0
@@ -162,7 +169,8 @@ async def _run_weekly_scholarship_collection():
         try:
             db = SessionLocal()
             try:
-                last = db.scalar(select(ScholarshipSyncLog).where(ScholarshipSyncLog.trigger == "scheduled")
+                last = db.scalar(select(ScholarshipSyncLog).where(ScholarshipSyncLog.trigger == "scheduled",
+                                                                  ScholarshipSyncLog.status.in_(COMPLETED_RUN_STATUSES))
                                  .order_by(ScholarshipSyncLog.id.desc()).limit(1))
                 due_in = 0.0
                 if last and last.started_at:

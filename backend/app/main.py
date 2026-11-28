@@ -3,11 +3,12 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import func, select, text
 
 from app.api.routes import health, jobs, scholarships, schemes, universities
 from app.core.config import get_settings
 from app.db.database import Base, SessionLocal, engine
+from app.models.university import University
 from app.services.scheduler import (
     start_scheduler,
     start_scheme_scheduler,
@@ -21,6 +22,7 @@ from app.services.scholarships.matching import refresh_embeddings
 from app.services.scholarships.seed import seed_scholarships
 from app.services.schemes.monitor import close_interrupted_runs
 from app.services.schemes.seed import seed_schemes
+from app.services.universities.seed import seed_universities
 
 
 settings = get_settings()
@@ -37,6 +39,17 @@ def _embed_scholarships():
         db.close()
 
 
+def _seed_universities_if_empty(db) -> None:
+    """Load the university dataset on a brand-new database. Existing data is never touched."""
+    if db.scalar(select(func.count()).select_from(University)):
+        return
+    try:
+        logger.info("Universities table is empty; loading the university dataset.")
+        seed_universities()  # also seeds departments, programmes, policies and merit history
+    except Exception as exc:  # never block startup on optional seed data
+        logger.error("University seed failed: %s", exc, exc_info=True)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if engine.dialect.name == "postgresql":
@@ -45,6 +58,7 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
+        _seed_universities_if_empty(db)
         seed_schemes(db)  # idempotent: only inserts verified seed records that are missing
         close_interrupted_runs(db)
         seed_scholarships(db)  # idempotent

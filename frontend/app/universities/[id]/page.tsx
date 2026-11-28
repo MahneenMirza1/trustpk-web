@@ -23,8 +23,8 @@ import {
   RecognitionStatus,
   UniversityHeaderCompact,
   VerificationSummary,
-} from "@/components/university";
-import { getUniversityDetail } from "@/services/universityApi";
+} from "@/components/universities";
+import { getUniversityDetail } from "@/services/universitiesApi";
 import type {
   DepartmentPrograms,
   ProgramData,
