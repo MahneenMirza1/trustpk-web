@@ -20,6 +20,14 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:3000"
     environment: str = "development"
     app_name: str = "TrustPK API"
+    jwt_secret: str = "trustpk-dev-jwt-secret-change-me"
+    jwt_expire_minutes: int = 60 * 24
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
     job_update_interval_hours: int = 12
     enable_job_scheduler: bool = True
 
@@ -34,6 +42,12 @@ class Settings(BaseSettings):
     scholarship_update_interval_days: int = 7
     embedding_backend: str = "fastembed"  # fastembed | hashing
     embedding_cache_dir: str = "/app/.fastembed_cache"
+
+    # Hybrid verification (news, websites, schemes)
+    enable_verification_scheduler: bool = True
+    verification_update_interval_hours: int = 12
+    # Optional local checkpoint. Leave empty to use the built-in language and embedding check.
+    verification_xlm_model: str = ""
 
     @property
     def cors_origins(self) -> list[str]:

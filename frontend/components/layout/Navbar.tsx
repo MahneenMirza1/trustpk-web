@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { BrandMark } from "@/components/common/BrandMark";
 import { Button } from "@/components/common/Button";
 import { aiNav, primaryNav } from "@/lib/site";
@@ -15,6 +16,7 @@ function isActivePath(pathname: string, href: string) {
 
 export function Navbar() {
   const pathname = usePathname();
+  const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const menuId = useId();
@@ -101,12 +103,23 @@ export function Navbar() {
         <div className="flex items-center gap-2">
           {/* Auth buttons on tablet+; mobile gets them inside hamburger */}
           <div className="hidden items-center gap-2 md:flex xl:flex">
-            <Button href="/login" variant="ghost" size="sm">
-              Login
-            </Button>
-            <Button href="/signup" size="sm">
-              Sign Up
-            </Button>
+            {user ? (
+              <>
+                <span className="max-w-40 truncate text-sm font-medium text-navy">{user.full_name}</span>
+                <Button type="button" variant="ghost" size="sm" onClick={logout}>
+                  Log out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button href="/login" variant="ghost" size="sm">
+                  Login
+                </Button>
+                <Button href="/signup" size="sm">
+                  Sign Up
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Hamburger for mobile + tablet */}
@@ -156,12 +169,23 @@ export function Navbar() {
               );
             })}
             <div className="mt-3 grid grid-cols-1 gap-2 border-t border-surface-border pt-4 md:hidden">
-              <Button href="/login" variant="outline" className="w-full">
-                Login
-              </Button>
-              <Button href="/signup" className="w-full">
-                Sign Up
-              </Button>
+              {user ? (
+                <>
+                  <p className="px-1 text-sm font-medium text-navy">{user.full_name}</p>
+                  <Button type="button" variant="outline" className="w-full" onClick={logout}>
+                    Log out
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button href="/login" variant="outline" className="w-full">
+                    Login
+                  </Button>
+                  <Button href="/signup" className="w-full">
+                    Sign Up
+                  </Button>
+                </>
+              )}
             </div>
           </nav>
         </div>

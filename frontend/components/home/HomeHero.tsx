@@ -33,7 +33,7 @@ export function HomeHero({ scholarships, jobs, schemes, universities, loading, r
           </h1>
           <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-muted sm:text-base">
             Find government jobs, scholarships, public schemes and HEC-recognised universities, linked to official
-            sources only. Website verification and an AI assistant are coming next.
+            sources only. An AI assistant is coming next.
           </p>
           <div className="mt-5">
             <GlobalSearch />

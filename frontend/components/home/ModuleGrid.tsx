@@ -48,10 +48,10 @@ export function ModuleGrid({ data, loading }: { data: HomeData; loading: boolean
     },
     {
       href: "/verify",
-      title: "Verify a Website",
-      description: "Check phishing links and fake websites before you share details.",
+      title: "Verify",
+      description: "Check a news claim, a website address, or a scheme before you share details or pay.",
       Icon: ShieldCheck,
-      soon: true,
+      live: "News, websites and schemes",
     },
     {
       href: "/ai",

@@ -20,6 +20,8 @@ from app.models.scholarship import (
     ScholarshipSyncLog,
 )
 from app.models.university import University
+from app.models.user import User
+from app.models.verification import KnowledgeChunk, TrustedSource, VerificationCheck
 
 __all__ = [
     "University",
@@ -39,4 +41,8 @@ __all__ = [
     "ScholarshipChangeLog",
     "ScholarshipReviewItem",
     "ScholarshipSyncLog",
+    "User",
+    "TrustedSource",
+    "KnowledgeChunk",
+    "VerificationCheck",
 ]

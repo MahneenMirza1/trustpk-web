@@ -100,7 +100,7 @@ export function useJobs(initialProvince: string = "All Pakistan", initialCategor
   }, [fetchJobs]);
 
   const clearFilters = useCallback(() => {
-    setProvince("All Pakistan");
+    setProvince(initialProvince);
     setCategory("");
     setKeyword("");
     setBps("");
@@ -108,7 +108,7 @@ export function useJobs(initialProvince: string = "All Pakistan", initialCategor
     setSource("");
     setShowExpired(false);
     setPage(1);
-  }, []);
+  }, [initialProvince]);
 
   const handleSearchSubmit = useCallback((newKeyword: string, newProvince?: string, newCategory?: string) => {
     setKeyword(newKeyword);

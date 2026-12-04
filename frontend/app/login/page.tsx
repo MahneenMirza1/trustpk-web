@@ -1,10 +1,10 @@
-import { PlaceholderPage } from "@/components/ui/PlaceholderPage";
+import { Suspense } from "react";
+import { LoginForm } from "@/components/auth/LoginForm";
 
 export default function LoginPage() {
   return (
-    <PlaceholderPage
-      title="Login"
-      description="Authentication will be implemented in a later module."
-    />
+    <Suspense fallback={<div className="container-page py-24 text-center text-sm text-ink-muted">Loading…</div>}>
+      <LoginForm />
+    </Suspense>
   );
 }

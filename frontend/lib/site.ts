@@ -34,7 +34,7 @@ export const footerGroups = [
   {
     title: "Tools",
     links: [
-      { href: "/verify", label: "Website Verification" },
+      { href: "/verify", label: "Verification" },
       { href: "/ai", label: "AI Assistant" },
     ],
   },

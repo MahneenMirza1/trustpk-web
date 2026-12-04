@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import { AuthProvider } from "@/components/auth/AuthProvider";
+import { ModuleGuard } from "@/components/auth/ModuleGuard";
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
 import { SplashProvider } from "@/components/splash/SplashProvider";
@@ -39,13 +41,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.variable} flex min-h-screen flex-col bg-page font-sans antialiased`}>
-        <SplashProvider>
-          <Navbar />
-          <main id="main-content" className="flex-1">
-            {children}
-          </main>
-          <Footer />
-        </SplashProvider>
+        <AuthProvider>
+          <SplashProvider>
+            <Navbar />
+            <main id="main-content" className="flex-1">
+              <ModuleGuard>{children}</ModuleGuard>
+            </main>
+            <Footer />
+          </SplashProvider>
+        </AuthProvider>
       </body>
     </html>
   );
